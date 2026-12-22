@@ -176,6 +176,7 @@ type request struct {
 	url    string // 空 = 全任务 completed 对象
 	force  bool
 	cloud  bool // 云端转存完成后的坐标记录
+	manual bool // 用户手动触发（不受 disable_auto 限制）
 }
 
 // New 创建 Service（不启动）。
@@ -279,8 +280,12 @@ func (s *Service) Started() bool {
 }
 
 // NotifyObjectCompleted 在对象下载完成（含小对象）后入队；非阻塞。
+// 任务配置 enabled=false 或 disable_auto=true 时不上传（后者仅允许手动触发）。
 func (s *Service) NotifyObjectCompleted(task core.Task, obj *model.DownloadObject) {
 	if s == nil || task == nil || obj == nil {
+		return
+	}
+	if cfg, err := s.taskConfig(task); err != nil || !cfg.Enabled || cfg.DisableAuto {
 		return
 	}
 	s.enqueue(request{taskID: task.ID(), url: obj.URL})
@@ -300,7 +305,7 @@ func (s *Service) TriggerTask(taskID string, force bool) error {
 	if _, ok := s.taskByID(taskID); !ok {
 		return fmt.Errorf("任务不存在: %s", taskID)
 	}
-	s.enqueue(request{taskID: taskID, force: force})
+	s.enqueue(request{taskID: taskID, force: force, manual: true})
 	return nil
 }
 
@@ -330,7 +335,7 @@ func (s *Service) TriggerObject(taskID, url string, force bool) error {
 	if err != nil || obj == nil {
 		return fmt.Errorf("对象不存在: %s", url)
 	}
-	s.enqueue(request{taskID: taskID, url: url, force: force})
+	s.enqueue(request{taskID: taskID, url: url, force: force, manual: true})
 	return nil
 }
 
@@ -398,7 +403,7 @@ func (s *Service) enqueueAll(force bool) {
 			s.Logger().Error("remote-save config invalid", "task_id", task.ID(), "error", err)
 			continue
 		}
-		if !cfg.Enabled {
+		if !cfg.Enabled || cfg.DisableAuto {
 			continue
 		}
 		s.enqueue(request{taskID: task.ID(), force: force})
@@ -411,7 +416,7 @@ func (s *Service) handle(r request) {
 		return
 	}
 	cfg, err := s.taskConfig(task)
-	if err != nil || !cfg.Enabled {
+	if err != nil || !cfg.Enabled || (cfg.DisableAuto && !r.manual) {
 		if err != nil {
 			s.Logger().Error("remote-save config invalid", "task_id", task.ID(), "error", err)
 		}
@@ -743,6 +748,7 @@ func (s *Service) syncObject(task core.Task, cfg TaskConfig, obj *model.Download
 	}
 	_ = man.Flush()
 	s.refreshObjectState(task, cfg, obj, man, fs, 1)
+	s.deleteLocalMainFileAfterSync(s.ctx, task, cfg, obj, client, man)
 }
 
 func remoteInfo(ctx context.Context, client Client, index map[string]FileInfo, remote string) (*FileInfo, error) {
@@ -926,13 +932,14 @@ func (s *Service) objectFiles(task core.Task, obj *model.DownloadObject) ([]loca
 	return out, nil
 }
 
-func (s *Service) persistState(task core.Task, obj *model.DownloadObject, _ TaskConfig, state *model.RemoteSaveState) {
+func (s *Service) persistState(task core.Task, obj *model.DownloadObject, cfg TaskConfig, state *model.RemoteSaveState) {
 	if state.Files == nil && state.Status == model.RemoteSaveStatusFailed && state.LastError == "" {
 		return
 	}
 	if s.opts.IsObjectGone != nil && s.opts.IsObjectGone(task, obj.URL) {
 		return
 	}
+	state.PreferRemote = cfg.PreferRemote
 	obj.SetRemoteSave(state)
 	if s.opts.Persist != nil {
 		s.opts.Persist(task, obj)

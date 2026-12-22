@@ -46,11 +46,14 @@ func (m *Manager) RemoteSaveStatus(taskID string) (map[string]any, error) {
 		return nil, err
 	}
 	out := map[string]any{
-		"task_id":     taskID,
-		"enabled":     cfg.Enabled,
-		"volume":      cfg.Volume,
-		"dir":         cfg.Dir,
-		"object_dirs": cfg.ObjectDirs,
+		"task_id":       taskID,
+		"enabled":       cfg.Enabled,
+		"volume":        cfg.Volume,
+		"dir":           cfg.Dir,
+		"object_dirs":   cfg.ObjectDirs,
+		"delete_local":  cfg.DeleteLocal,
+		"prefer_remote": cfg.PreferRemote,
+		"disable_auto":  cfg.DisableAuto,
 	}
 	if !cfg.Enabled {
 		return out, nil
@@ -121,6 +124,8 @@ func (m *Manager) RemoteSaveObjects(taskID string) ([]map[string]any, error) {
 		item["last_error"] = rs.LastError
 		item["remote_path"] = rs.RemotePath
 		item["play_url"] = rs.PlayURL
+		item["prefer_remote"] = rs.PreferRemote
+		item["local_deleted"] = rs.LocalDeleted
 		item["updated_at"] = rs.UpdatedAt
 		out = append(out, item)
 	}

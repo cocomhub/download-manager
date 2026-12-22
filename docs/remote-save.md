@@ -65,8 +65,19 @@ tasks:
         dir: hanime/2.5D
         object_dirs: true    # B：远端按番号/唯一 id 分目录
         mirror_delete: false # 可选：镜像删除 manifest 记录过、且已不属于 completed 对象的远端文件
+        delete_local: false  # 可选（默认 false）：上传校验成功后自动删本地主视频；默认保留供人工确认
+        prefer_remote: false # 可选（默认 false）：上传后播放优先远端签名链接（需配置 sproxy.play_base_url/播放凭据）
+        disable_auto: false  # 可选（默认 false）：true=禁止自动上传/自动对账，仅允许手动触发（先手动测试再开自动）
         exclude: []          # 可选 glob（相对 save_dir）
 ```
+
+任务级策略开关（均为 bool，默认 false；符合配置默认值纪律）：
+
+| 开关 | 默认 | 作用 |
+|---|---|---|
+| `delete_local` | false | 上传+校验成功后自动删除本地**主视频**（`obj.SavePath`）。默认保留本地供人工确认；删除前重算本地 sha256 并回源 `Stat` 核验远端 checksum，任一不符/已变化则保留并告警；封面/缩略图/预览/字幕等小文件不删。删除后 `RemoteSave.LocalDeleted=true`。 |
+| `prefer_remote` | false | 上传后客户端播放优先使用远端签名 `play_url`（需配置 `sproxy.play_base_url` 与 SproxySig 凭据）；无 `play_url` 时回落本地文件。`LocalDeleted=true` 时自动走远端。用于灰度观察远端读取效果。 |
+| `disable_auto` | false | `true` 时：下载完成/云端完成回调与周期/深度对账均跳过；**手动触发仍可用**（API `POST /api/tasks/{id}/remote_save` / 对象级 `url`、UI 对账按钮）。用于先用文件/单对象手动上传验证通过，再设回 `false` 开启自动上传。 |
 
 ## 同步口径
 
@@ -130,6 +141,8 @@ tasks:
 弹窗顶部显示 remote-save 累计指标（上传/复用/失败/冲突/字节/mirror/云端文件）；
 存在对象目录迁移建议时展示旧/新路径，可确认「执行迁移」。冲突列表支持全部复用/覆盖/改名/跳过。UI 通过真实 API 读取/处理，Playwright 用例：
 `test/playwright/specs/remote-save.spec.ts`。
+
+主播放器（`web/static/app/ui/videoPlayer.js`）在对象 `remote_save.prefer_remote=true`（或 `local_deleted=true`）且存在 `play_url` 时优先播放远端签名链接，否则回落本地 `/files/...`；JS 单测：`web/static/app/ui/videoPlayer.test.js`。
 
 ## 真实端到端
 
