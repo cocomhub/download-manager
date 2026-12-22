@@ -164,6 +164,9 @@ func (s *Service) NotifyCloudCompleted(task core.Task, obj *model.DownloadObject
 	if s == nil || task == nil || obj == nil || !obj.IsCloudDownload() {
 		return
 	}
+	if cfg, err := s.taskConfig(task); err != nil || !cfg.Enabled || cfg.DisableAuto {
+		return
+	}
 	s.enqueue(request{taskID: task.ID(), url: obj.URL, cloud: true})
 }
 
@@ -240,6 +243,10 @@ func (s *Service) syncCloud(ctx context.Context, task core.Task, cfg TaskConfig,
 		delta = 1
 	}
 	s.refreshObjectState(task, cfg, obj, man, fs, delta)
+	client, cerr := s.opts.ClientFor(s.sproxyCfg(), cfg.Volume)
+	if cerr == nil {
+		s.deleteLocalMainFileAfterSync(ctx, task, cfg, obj, client, man)
+	}
 }
 
 // recordCloudRemote 回读 sproxy 远端坐标的 sha256/mtime，写 manifest 与 transfer_url。

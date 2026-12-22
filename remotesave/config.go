@@ -26,6 +26,13 @@ type TaskConfig struct {
 	ObjectDirs   bool
 	MirrorDelete bool
 	Exclude      []string
+	// DeleteLocal 上传/校验成功后自动删除本地主视频文件（默认 false：保留本地供人工确认）。
+	// 删除前会重算本地 sha256 并回源 Stat 核对；任一不符则保留。
+	DeleteLocal bool
+	// PreferRemote 上传后读取/播放优先远端（默认 false）；需要 sproxy 播放链接配置。
+	PreferRemote bool
+	// DisableAuto 为 true 时禁止自动上传/自动对账，只允许手动触发（便于先测试单文件再开自动）。
+	DisableAuto bool
 }
 
 // forbiddenTaskKeys 是必须集中在全局 sproxy 段的账号/连接字段；任务级出现即判非法。
@@ -55,6 +62,9 @@ func ParseTaskConfig(extra map[string]any) (TaskConfig, error) {
 	cfg.Dir = strings.TrimSpace(configutil.GetString(m, "dir", ""))
 	cfg.ObjectDirs = configutil.GetBool(m, "object_dirs", false)
 	cfg.MirrorDelete = configutil.GetBool(m, "mirror_delete", false)
+	cfg.DeleteLocal = configutil.GetBool(m, "delete_local", false)
+	cfg.PreferRemote = configutil.GetBool(m, "prefer_remote", false)
+	cfg.DisableAuto = configutil.GetBool(m, "disable_auto", false)
 	cfg.Exclude = stringSlice(m["exclude"])
 	if !cfg.Enabled {
 		return cfg, nil

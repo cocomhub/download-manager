@@ -267,6 +267,8 @@
 
   function getVideoUrl (obj) {
     if (!obj) return ''
+    var rs = obj.remote_save
+    if (rs && rs.play_url && (rs.prefer_remote || rs.local_deleted)) return rs.play_url
     if (obj.extra && Array.isArray(obj.extra.files)) {
       for (var fi = 0; fi < obj.extra.files.length; fi++) {
         var f = obj.extra.files[fi]
