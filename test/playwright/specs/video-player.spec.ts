@@ -45,4 +45,34 @@ test.describe('Video Player', () => {
       }
     }
   });
+
+  test('V3: remote_save.prefer_remote plays remote signed URL', async ({ page }) => {
+    const remotePlayURL = 'https://sproxy.example.invalid/download?filename=remote-demo.mp4';
+    await page.route('**/api/tasks/test-tktube*', async (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname !== '/api/tasks/test-tktube') return route.continue();
+      const resp = await route.fetch();
+      const detail = await resp.json();
+      const obj = (detail.objects || [])[0];
+      if (obj) {
+        obj.remote_save = {
+          status: 'synced',
+          volume: 'baidu',
+          remote_path: 'hanime/2.5D/demo.mp4',
+          play_url: remotePlayURL,
+          prefer_remote: true,
+        };
+      }
+      await route.fulfill({ response: resp, json: detail });
+    });
+
+    await page.goto('/');
+    await page.locator('[data-testid="task-test-tktube"]').click();
+    await expect(page.locator('h2:has-text("test-tktube")')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-testid^="object-"]').first()).toBeVisible({ timeout: 5000 });
+    await page.locator('[data-testid^="object-"]').first().locator('.aspect-\\[16\\/9\\]').first().click();
+    const video = page.locator('#video-player');
+    await expect(video).toBeVisible({ timeout: 5000 });
+    await expect(video).toHaveAttribute('src', remotePlayURL);
+  });
 });
