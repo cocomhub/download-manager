@@ -44,7 +44,7 @@ func (s *Service) PrepareCloud(task core.Task, obj *model.DownloadObject) error 
 	if err != nil || !cfg.Enabled {
 		return err
 	}
-	key := ObjectKey(obj)
+	dirKey := ObjectDirKey(cfg, obj)
 	obj.Lock()
 	if obj.Extra == nil {
 		obj.Extra = map[string]any{}
@@ -57,7 +57,7 @@ func (s *Service) PrepareCloud(task core.Task, obj *model.DownloadObject) error 
 		if b := sanitizeRemoteSegment(path.Base(filepathToSlash(obj.SavePath)), false); b != "" && b != "." {
 			name = b
 		}
-		target := cloudPath(cfg, key, name)
+		target := cloudPath(cfg, dirKey, name)
 		obj.Extra["transfer_path"] = target
 		targets = append(targets, target)
 	} else {
@@ -72,10 +72,10 @@ func (s *Service) PrepareCloud(task core.Task, obj *model.DownloadObject) error 
 				name = sanitizeRemoteSegment(path.Base(filepathToSlash(obj.SavePath)), false)
 			}
 			base := sanitizeRemoteSegment(name, false)
-			target := cloudPathForFile(cfg, key, origPath, base)
+			target := cloudPathForFile(cfg, dirKey, origPath, base)
 			if prev, ok := used[strings.ToLower(target)]; ok && prev != origPath {
 				base = withHashSuffix(base, origPath)
-				target = cloudPathForFile(cfg, key, origPath, base)
+				target = cloudPathForFile(cfg, dirKey, origPath, base)
 			}
 			used[strings.ToLower(target)] = origPath
 			m["path"] = target
@@ -142,16 +142,16 @@ func (s *Service) PrepareCloud(task core.Task, obj *model.DownloadObject) error 
 	return nil
 }
 
-func cloudPath(cfg TaskConfig, key, name string) string {
+func cloudPath(cfg TaskConfig, dirKey, name string) string {
 	if cfg.ObjectDirs {
-		return path.Join(cfg.Dir, key, name)
+		return path.Join(cfg.Dir, dirKey, name)
 	}
 	return path.Join(cfg.Dir, name)
 }
 
-func cloudPathForFile(cfg TaskConfig, key, origPath, base string) string {
+func cloudPathForFile(cfg TaskConfig, dirKey, origPath, base string) string {
 	if cfg.ObjectDirs {
-		return path.Join(cfg.Dir, key, base)
+		return path.Join(cfg.Dir, dirKey, base)
 	}
 	if safe, err := sanitizeRemoteRel(origPath); err == nil {
 		return path.Join(cfg.Dir, safe)
