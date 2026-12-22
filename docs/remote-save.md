@@ -63,7 +63,7 @@ tasks:
         enabled: true
         volume: baidu
         dir: hanime/2.5D
-        object_dirs: true    # B：远端按番号/唯一 id 分目录
+        object_dirs: true    # B：远端按系列/番号分目录（如 jav/makers/natural-high/NHDTC/NHDTC-263/<文件名>）
         mirror_delete: false # 可选：镜像删除 manifest 记录过、且已不属于 completed 对象的远端文件
         delete_local: false  # 可选（默认 false）：上传校验成功后自动删本地主视频；默认保留供人工确认
         prefer_remote: false # 可选（默认 false）：上传后播放优先远端签名链接（需配置 sproxy.play_base_url/播放凭据）
@@ -81,9 +81,11 @@ tasks:
 
 ## 同步口径
 
-- 只处理 `status=completed` 对象；收集主视频 + cover/thumb/preview + small objects；
-  `object_dirs=true` 时远端路径为 `<dir>/<对象键>/<文件名>`，对象键优先级：
-  `metadata.code` → `metadata.content_group` → 数字 ID → title。
+- 只处理 `status=completed` 对象；收集主视频 + `Extra["files"]` 复合清单内全部本地子文件（封面原图/字幕等）+ cover/thumb/preview + small objects；
+  `object_dirs=true` 时远端路径为 `<dir>/<系列>/<对象键>/<文件名>`（与既有无盘目录命名对齐，如
+  `jav/makers/natural-high/NHDTC/NHDTC-263/NHDTC-263 <标题>.mp4`；对象键优先级：
+  `metadata.code` → `metadata.content_group` → 数字 ID → title；系列段为 code 的 `-` 前缀，
+  `cfg.Dir` 已以该系列段结尾时不重复追加；`Extra["files"]` 中的 `.hls-parts` 临时目录不会进入清单）。
 - 逐文件 **sha256** 校验：本地 sha256 == 上传返回 checksum == sproxy `Stat.Checksum`；
   不一致或远端 checksum 不可得 → `conflict`，不自动覆盖。
 - sproxy 侧 meta 保存原始 mtime + 完整 mongo `Metadata`/`Extra`/tags（`x_dm_object`）；
@@ -118,7 +120,7 @@ tasks:
 ## 云端直存（C）
 
 - `cloud_download` 对象提交前由 `PrepareCloud` 写入 `transfer_volume`/`transfer_path`，
-  路径为 `<dir>/<对象键>/<目标文件>`（`object_dirs=false` 时保留目标相对路径）。
+  路径为 `<dir>/<系列>/<对象键>/<目标文件>`（`object_dirs=false` 时保留目标相对路径）。
 - `cloud_only=true` 时 sproxy 转存完成后会立即 auto-clean 云端 task；download-manager 在
   task 404 时会用已知 `transfer_volume/transfer_path` 回读目标文件，存在即按完成处理，
   避免把成功转存误判为失败。

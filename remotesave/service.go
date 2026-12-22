@@ -906,6 +906,11 @@ func (s *Service) objectFiles(task core.Task, obj *model.DownloadObject) ([]loca
 	if v, ok := obj.Extra["local_preview"].(string); ok {
 		add(v)
 	}
+	// Extra["files"] 是复合下载清单（封面原图/视频/字幕等）：全部纳入上传，
+	// 避免只上传主视频而遗漏封面/字幕（外部卷已有对象目录要求「对象全部文件」。
+	for _, p := range extraFilePaths(obj.Extra["files"]) {
+		add(p)
+	}
 	obj.RUnlock()
 	if sop, ok := task.(core.SmallObjectProvider); ok {
 		for _, info := range sop.SmallObjects(obj) {

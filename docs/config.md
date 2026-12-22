@@ -112,7 +112,7 @@ tasks:
         enabled: true
         volume: baidu
         dir: hanime/2.5D
-        object_dirs: false   # B 阶段：远端按番号/唯一 id 分目录
+        object_dirs: false   # B 阶段：远端按系列/番号分目录（如 jav/makers/natural-high/NHDTC/NHDTC-263/<文件名>）
         mirror_delete: false # 可选：删除已不在当前 completed 文件集的远端孤儿（只删 manifest 记录过的；跨任务/云端/rename 保留）
         delete_local: false  # 可选（默认 false）：上传校验成功后自动删本地主视频（默认保留供人工确认）
         prefer_remote: false # 可选（默认 false）：上传后播放优先远端签名链接（灰度开关）

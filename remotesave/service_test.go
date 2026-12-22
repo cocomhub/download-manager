@@ -482,7 +482,7 @@ func TestPrepareCloud_ObjectDirs(t *testing.T) {
 	obj.RLock()
 	got, _ := obj.Extra["transfer_path"].(string)
 	obj.RUnlock()
-	if got != "hanime/2.5D/ABC-001/x.mp4" {
+	if got != "hanime/2.5D/ABC/ABC-001/x.mp4" {
 		t.Fatalf("transfer_path=%q", got)
 	}
 }
@@ -713,7 +713,7 @@ func TestPrepareCloud_ConflictIsResolvableForFailedPermanentObject(t *testing.T)
 	}
 	store := &fakeStorage{objs: map[string]*model.DownloadObject{"u1": obj}}
 	task := &fakeTask{id: "t1", saveDir: dir, store: store}
-	target := "hanime/2.5D/ABC-001/x.mp4"
+	target := "hanime/2.5D/ABC/ABC-001/x.mp4"
 	client := &fakeClient{files: map[string]*FileInfo{target: {Size: 3, Checksum: "old"}}, metas: map[string]MetaInfo{}}
 	cfg := &config.Config{
 		Sproxy: config.Sproxy{APIURL: "https://sproxy.example.com"},
@@ -1307,7 +1307,7 @@ func TestMigrationReport_ObjectKeyChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].NewRemote != "hanime/2.5D/NEW-001/video.mp4" {
+	if len(items) != 1 || items[0].NewRemote != "hanime/2.5D/NEW/NEW-001/video.mp4" {
 		t.Fatalf("items=%+v", items)
 	}
 }
@@ -1323,7 +1323,7 @@ func TestApplyMigration_RenamesOldPath(t *testing.T) {
 		Metadata: map[string]string{"code": "NEW-001"}}
 	task := &fakeTask{id: "t1", saveDir: dir, store: &fakeStorage{objs: map[string]*model.DownloadObject{"u1": obj}}}
 	oldRemote := "hanime/2.5D/OLD-001/video.mp4"
-	newRemote := "hanime/2.5D/NEW-001/video.mp4"
+	newRemote := "hanime/2.5D/NEW/NEW-001/video.mp4"
 	client := &fakeClient{files: map[string]*FileInfo{oldRemote: {Name: "video.mp4", Size: 1, Checksum: "abc"}}, metas: map[string]MetaInfo{}}
 	svc := newTestService(t, task, client, nil)
 	svc.opts.Cfg().Tasks[0].Extra = map[string]any{"remote_save": map[string]any{
