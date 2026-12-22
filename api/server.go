@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"sync"
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/manager"
@@ -25,6 +26,11 @@ type Server struct {
 	// drainTrigger 由 main 注入：API 触发排空退出时回调（触发 main 走排空退出路径）。
 	// 为 nil 时（测试环境）仅触发 Manager.StartDrain，不涉及进程退出。
 	drainTrigger func()
+	// extMu/extRoutes/routerBuilt 支撑 AddRoute：扩展路由在 Router() 构建时注册于
+	// 内置 API 路由之后、静态资源兜底之前，共享同一组鉴权/写保护中间件。
+	extMu       sync.Mutex
+	extRoutes   []extRoute
+	routerBuilt bool
 }
 
 // SetFilesAllowSymlink 设置 /files/ 服务是否放行符号链接逃逸。
@@ -72,6 +78,12 @@ func (s *Server) writeMiddleware(next http.Handler) http.Handler {
 
 // Router returns the configured mux.Router with all API routes registered.
 func (s *Server) Router() *mux.Router {
+	// 固定快照：扩展路由必须在 Router() 之前注册，之后 AddRoute 报错。
+	s.extMu.Lock()
+	s.routerBuilt = true
+	extRoutes := append([]extRoute(nil), s.extRoutes...)
+	s.extMu.Unlock()
+
 	r := mux.NewRouter()
 
 	// Auth middleware runs before writeMiddleware so that auth failures
@@ -155,6 +167,12 @@ func (s *Server) Router() *mux.Router {
 	r.HandleFunc("/api/ui/types", s.serveUITypes).Methods("GET")
 	r.HandleFunc("/api/ui/{type}/config", s.serveUIConfig).Methods("GET")
 	r.HandleFunc("/api/ui/{type}/assets/{path:.*}", s.serveUIAsset).Methods("GET")
+
+	// 扩展路由（由上层应用通过 AddRoute 注册）：位于内置 API 之后、静态兑底之前，
+	// 共享 router 级鉴权/写保护中间件。
+	for _, ext := range extRoutes {
+		r.HandleFunc(ext.path, ext.handler).Methods(ext.methods...)
+	}
 
 	// File Preview Route
 	// Assuming files are in build/test/downloads based on recent config changes
