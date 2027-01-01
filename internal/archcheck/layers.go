@@ -22,12 +22,13 @@ package archcheck
 // 改表并在提交说明里写明理由即可。
 var Levels = map[string]int{
 	// ---- L0 基础库（零仓内依赖，实测）----
-	"github.com/cocomhub/download-manager/model":          0,
-	"github.com/cocomhub/download-manager/pkg/logutil":    0,
-	"github.com/cocomhub/download-manager/pkg/configutil": 0,
-	"github.com/cocomhub/download-manager/pkg/opjobs":     0,
-	"github.com/cocomhub/download-manager/pkg/titlegroup": 0,
-	"github.com/cocomhub/download-manager/web":            0,
+	"github.com/cocomhub/download-manager/model":           0,
+	"github.com/cocomhub/download-manager/pkg/logutil":     0,
+	"github.com/cocomhub/download-manager/pkg/configutil":  0,
+	"github.com/cocomhub/download-manager/pkg/opjobs":      0,
+	"github.com/cocomhub/download-manager/pkg/sproxymaint": 1,
+	"github.com/cocomhub/download-manager/pkg/titlegroup":  0,
+	"github.com/cocomhub/download-manager/web":             0,
 
 	// ---- L1 领域包（只依赖 L0 / 标准库 / 三方库）----
 	"github.com/cocomhub/download-manager/core":                   1,
