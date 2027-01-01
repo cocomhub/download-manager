@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 // CheckBandwidth 探测目标 URL 的带宽（字节/秒）。
@@ -25,7 +27,7 @@ func CheckBandwidth(ctx context.Context, url string, probeBytes int64, timeout t
 		return 0, fmt.Errorf("bandwidth probe: %w", err)
 	}
 
-	client := &http.Client{Timeout: timeout}
+	client := httpc.NewHTTPClient(httpc.Options{ClientTimeout: timeout})
 	resp, err := client.Do(hreq)
 	if err != nil {
 		return 0, fmt.Errorf("bandwidth probe: %w", err)
@@ -67,7 +69,7 @@ func CheckHealth(ctx context.Context, url string, timeout time.Duration) error {
 		return fmt.Errorf("health check: %w", err)
 	}
 
-	client := &http.Client{Timeout: timeout}
+	client := httpc.NewHTTPClient(httpc.Options{ClientTimeout: timeout})
 	resp, err := client.Do(hreq)
 	if err != nil {
 		return fmt.Errorf("health check: %w", err)

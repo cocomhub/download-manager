@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // DefaultPager implements Pager with retry, dynamic tail refresh, maxEmptyPages break,
@@ -264,12 +265,5 @@ func parseWithRetry(ctx context.Context, hooks PageHooks, url, html string, maxR
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) bool {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
+	return pipe.Sleep(ctx, d) == nil
 }

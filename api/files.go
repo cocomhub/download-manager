@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/cocomhub/sproxy/pkg/pathguard"
 )
 
 // filesHandler serves files under the configured download root in a
@@ -32,9 +34,13 @@ func (s *Server) filesHandler() http.Handler {
 			return
 		}
 		upath := r.URL.Path
-		if strings.Contains(upath, "..") {
-			writeJSONError(w, http.StatusForbidden, "forbidden", "invalid path")
-			return
+		if rel := strings.TrimPrefix(upath, "/"); rel != "" {
+			cleanedRel, verr := pathguard.ValidateFilePath(rel)
+			if verr != nil {
+				writeJSONError(w, http.StatusForbidden, "forbidden", "invalid path")
+				return
+			}
+			upath = "/" + cleanedRel
 		}
 		clean := filepath.Clean(filepath.Join(root, filepath.FromSlash(upath)))
 		// 前缀边界：clean 必须等于 root 或位于 root/ 之下（防止 root=/data 时 /data2 误放行）。

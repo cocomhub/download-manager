@@ -290,7 +290,7 @@ func (s *Service) recordCloudRemote(ctx context.Context, task core.Task, cfg Tas
 			if herr != nil {
 				return herr
 			}
-			if !acceptRemote && !strings.EqualFold(sum, fi.Checksum) {
+			if !acceptRemote && !sha256Equal(sum, fi.Checksum) {
 				return fmt.Errorf("%w: 本地文件与远端 sha256 不一致", ErrRemoteChecksum)
 			}
 			localSHA = sum

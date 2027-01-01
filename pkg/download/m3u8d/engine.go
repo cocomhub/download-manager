@@ -23,6 +23,8 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/pkg/download"
+	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 var ErrNotEnoughFiles = errors.New("m3u8文件中包含的资源数量不足")
@@ -93,9 +95,7 @@ func NewM3U8DEngine(cfg *DownloadConfig, httpClient *http.Client) (*M3U8DEngine,
 	}
 
 	if httpClient == nil {
-		httpClient = &http.Client{
-			Timeout: cfg.Timeout,
-		}
+		httpClient = httpc.NewHTTPClient(httpc.Options{ClientTimeout: cfg.Timeout})
 	}
 
 	return &M3U8DEngine{
@@ -385,7 +385,9 @@ func (d *M3U8DEngine) downloadFileWithRetry(ctx context.Context, fileURL, localP
 				fmt.Printf("重试 %d/%d: %s\n", i, d.Config.MaxRetries, filepath.Base(localPath))
 			}
 			wait := min(i*i, 30)
-			time.Sleep(time.Duration(wait) * time.Second)
+			if err := pipe.Sleep(ctx, time.Duration(wait)*time.Second); err != nil {
+				return err
+			}
 		}
 
 		if err := d.downloadFile(ctx, fileURL, localPath); err != nil {

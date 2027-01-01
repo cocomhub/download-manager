@@ -16,6 +16,7 @@ import (
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // --- objectTracker 追踪单个 DownloadObject 的所有下载项完成状态 ---
@@ -267,13 +268,15 @@ func (m *Manager) processSO(req smallObjectRequest) {
 		return
 	}
 
-	// 小对象重试：最多 3 次，指数退避
+	// 小对象重试：最多 3 次，指数退避（可由 Stop 取消，避免退出被阻塞）
 	const maxAttempts = 3
 	var err error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		dlCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		dlParent, parentCancel := m.stopAwareContext(context.Background())
+		dlCtx, cancel := context.WithTimeout(dlParent, 5*time.Minute)
 		err = download.Get(dlCtx, req.info.URL, req.info.SavePath)
 		cancel()
+		parentCancel()
 		if err == nil {
 			break
 		}
@@ -284,7 +287,13 @@ func (m *Manager) processSO(req smallObjectRequest) {
 			backoff := time.Duration(attempt*5) * time.Second
 			slog.Warn("Small-object download failed, retrying", logutil.LogKeyTaskID, req.taskID,
 				"url", req.info.URL, "rel", req.info.Rel, "attempt", attempt, "backoff", backoff, logutil.LogKeyError, err)
-			time.Sleep(backoff)
+			sleepCtx, sleepCancel := m.stopAwareContext(context.Background())
+			serr := pipe.Sleep(sleepCtx, backoff)
+			sleepCancel()
+			if serr != nil {
+				err = serr
+				break
+			}
 		}
 	}
 	if err != nil && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {

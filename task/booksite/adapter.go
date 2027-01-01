@@ -15,6 +15,7 @@ import (
 
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/task"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 // booksiteAdapter bridges the booksite Task's site-specific methods
@@ -68,7 +69,7 @@ func (a *booksiteAdapter) RunScraper(rawURL string) (string, error) {
 		return "", err
 	}
 	req.Header.Set("User-Agent", "download-manager-booksite/1.0")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpc.NewHTTPClient(httpc.Options{ClientTimeout: 30 * time.Second}).Do(req)
 	if err != nil {
 		return "", err
 	}

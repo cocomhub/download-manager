@@ -147,7 +147,7 @@ func uploadOrReuse(ctx context.Context, client Client, local, remote, sha string
 	fi, err := client.Stat(ctx, remote)
 	switch {
 	case err == nil && fi != nil:
-		if strings.EqualFold(fi.Checksum, sha) {
+		if sha256Equal(fi.Checksum, sha) {
 			return sha, nil
 		}
 		return "", fmt.Errorf("目标已存在且内容不同: %s", remote)
@@ -160,7 +160,7 @@ func uploadOrReuse(ctx context.Context, client Client, local, remote, sha string
 
 func renameRemoteOrReuse(ctx context.Context, client Client, from, to, checksum string) error {
 	if fi, err := client.Stat(ctx, to); err == nil && fi != nil {
-		if checksum != "" && strings.EqualFold(fi.Checksum, checksum) {
+		if checksum != "" && sha256Equal(fi.Checksum, checksum) {
 			return nil
 		}
 		return fmt.Errorf("rename: 目标已存在: %s", to)
