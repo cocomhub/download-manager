@@ -14,6 +14,7 @@ import (
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/task"
+	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 )
 
 const (
@@ -75,9 +76,11 @@ func extractURLs(cfg *config.Task) []string {
 }
 
 func uniqueFilename(rawURL string, idx int, usedNames map[string]bool) string {
-	filename := filepath.Base(rawURL)
-	if filename == "." || filename == "/" {
-		return fmt.Sprintf("file_%d.dat", idx)
+	// 文件名推导复用 sproxy cloudfilename（与 sproxy 云端下载/sclient 同口径）：
+	// 去除 query 中的 token/非法字符、保留扩展名、截断 UTF-8、处理 Windows 保留名。
+	filename := cloudfilename.DefaultFromURL(rawURL)
+	if filename == "" || filename == "." || filename == "/" {
+		filename = fmt.Sprintf("file_%d.dat", idx)
 	}
 	originalName := filename
 	counter := 1

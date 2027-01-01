@@ -40,3 +40,17 @@ func TestResultPath_UsesSavePathDir(t *testing.T) {
 		t.Errorf("产物应在 SavePath 目录可找到: %v", err)
 	}
 }
+
+func TestResultPath_FallbackUsesCloudfilenameSafe(t *testing.T) {
+	saveDir := t.TempDir()
+	d := &GopeedDownloader{}
+	obj := &model.DownloadObject{
+		URL:      "https://example.com/dir/movie.mp4?token=a/b",
+		SavePath: filepath.Join(saveDir, "movie.mp4"),
+	}
+	got := d.resultPath(obj, nil)
+	want := filepath.Join(saveDir, "movie.mp4_token=a_b")
+	if got != want {
+		t.Fatalf("resultPath fallback = %q, want %q", got, want)
+	}
+}

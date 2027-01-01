@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	sproxydownloader "github.com/cocomhub/sproxy/pkg/downloader"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
@@ -28,6 +30,10 @@ import (
 // 前者反映源站/资源本身状态，后者才归因于代理出口不可用。
 // 重试循环只对隧道层错误上报代理故障（P1 修复：源站 5xx 不误计代理冷却）。
 var errHTTPStatus = errors.New("http status error")
+
+// maxRetryAfterWait 是对服务端 Retry-After 的等待上限：避免异常大的 Retry-After 长时间
+// 占用一个下载 worker（仍可由 context 取消）。
+const maxRetryAfterWait = 10 * time.Minute
 
 // DomainFailureReporter 是可选接口：代理选择器可实现它，
 // 以便真实下载在某域名/通道全部重试失败后失效对应决策缓存，
@@ -275,7 +281,19 @@ func (e *HTTPExtractor) tryDownload(ctx context.Context, rPath, rawURL, proxyURL
 		ProxyURL: proxyURL,
 		Headers:  e.buildHeaders(req, localUA, localBrowserHdrs),
 	}
+	prevETag := ""
+	if req.Metadata != nil {
+		prevETag = strings.TrimSpace(req.Metadata["etag"])
+	}
 	if startOffset > 0 {
+		// 续传条件请求使用 If-Range 而不是 If-None-Match（后者在 partial 文件上返回 304
+		// 会让半文件被误当完整文件）；服务端内容已变时应返回 200 全量。
+		delete(treq.Headers, "If-None-Match")
+		if prevETag != "" {
+			if _, has := treq.Headers["If-Range"]; !has {
+				treq.Headers["If-Range"] = prevETag
+			}
+		}
 		treq.Range = &RangeRequest{Offset: startOffset}
 	}
 
@@ -289,6 +307,19 @@ func (e *HTTPExtractor) tryDownload(ctx context.Context, rPath, rawURL, proxyURL
 
 	if handled, success, err := handleHTTPResponseStatus(tresp, logWriter, req, rPath); handled {
 		return success, err
+	}
+
+	if startOffset > 0 && tresp.StatusCode == http.StatusPartialContent {
+		if rerr := validatePartialContentRange(tresp.Headers, startOffset); rerr != nil {
+			writeLog(logWriter, "Invalid partial content range (%v), restarting full download\n", rerr)
+			return false, nil
+		}
+		if prevETag != "" {
+			if respETag := etagFromHeaders(tresp.Headers); respETag != "" && strings.TrimSpace(respETag) != prevETag {
+				writeLog(logWriter, "Remote ETag changed during resume, restarting full download\n")
+				return false, nil
+			}
+		}
 	}
 
 	if err := validateContentTypeByExtension(rawURL, tresp, logWriter); err != nil {
@@ -471,6 +502,11 @@ func handleHTTPResponseStatus(tresp *TransportResponse, w io.Writer, req *Reques
 	case tresp.StatusCode == http.StatusRequestedRangeNotSatisfiable:
 		writeLog(w, "Server responded with 416 Range Not Satisfiable, restarting download\n")
 		return true, false, nil
+	case tresp.StatusCode == http.StatusTooManyRequests || tresp.StatusCode >= http.StatusInternalServerError:
+		return true, false, &sproxydownloader.RetryableError{
+			Err:        fmt.Errorf("%w: HTTP %d", errHTTPStatus, tresp.StatusCode),
+			RetryAfter: retryAfterFromHeaders(tresp.Headers),
+		}
 	case tresp.StatusCode != http.StatusOK && tresp.StatusCode != http.StatusPartialContent:
 		if tresp.StatusCode >= 400 {
 			return true, false, fmt.Errorf("%w: HTTP %d", errHTTPStatus, tresp.StatusCode)
@@ -531,7 +567,7 @@ func validateContentTypeByExtension(rawURL string, tresp *TransportResponse, w i
 
 // getContentLength 从响应中提取完整资源大小（优先使用 Content-Range 中的总长）。
 func getContentLength(tresp *TransportResponse) int64 {
-	if cr := tresp.Headers["Content-Range"]; cr != "" {
+	if cr := headerValueFold(tresp.Headers, "Content-Range"); cr != "" {
 		parts := strings.Split(cr, "/")
 		if len(parts) == 2 {
 			if parsed, pErr := strconv.ParseInt(parts[1], 10, 64); pErr == nil {
@@ -540,6 +576,67 @@ func getContentLength(tresp *TransportResponse) int64 {
 		}
 	}
 	return tresp.ContentLength
+}
+
+// validatePartialContentRange 校验 206 响应的 Content-Range 与续传起点一致。
+// 服务端可能忽略 Range 返回错误的起点；此时直接追加会拼出损坏文件，必须回退全量。
+func validatePartialContentRange(headers map[string]string, expectedStart int64) error {
+	cr := strings.TrimSpace(headerValueFold(headers, "Content-Range"))
+	if cr == "" {
+		return fmt.Errorf("missing Content-Range")
+	}
+	rest, ok := strings.CutPrefix(strings.ToLower(cr), "bytes ")
+	if !ok {
+		return fmt.Errorf("invalid Content-Range %q", cr)
+	}
+	rangePart, totalPart, ok := strings.Cut(strings.TrimSpace(rest), "/")
+	if !ok {
+		return fmt.Errorf("invalid Content-Range %q", cr)
+	}
+	startStr, endStr, ok := strings.Cut(strings.TrimSpace(rangePart), "-")
+	if !ok {
+		return fmt.Errorf("invalid Content-Range %q", cr)
+	}
+	start, err := strconv.ParseInt(strings.TrimSpace(startStr), 10, 64)
+	if err != nil || start != expectedStart {
+		return fmt.Errorf("Content-Range start %q != expected %d", startStr, expectedStart)
+	}
+	end, err := strconv.ParseInt(strings.TrimSpace(endStr), 10, 64)
+	if err != nil || end < start {
+		return fmt.Errorf("invalid Content-Range range %q", rangePart)
+	}
+	totalPart = strings.TrimSpace(totalPart)
+	if totalPart != "*" {
+		total, terr := strconv.ParseInt(totalPart, 10, 64)
+		if terr != nil || total <= end {
+			return fmt.Errorf("invalid Content-Range total %q", totalPart)
+		}
+	}
+	return nil
+}
+
+func headerValueFold(headers map[string]string, name string) string {
+	for k, v := range headers {
+		if strings.EqualFold(k, name) {
+			return v
+		}
+	}
+	return ""
+}
+
+func etagFromHeaders(headers map[string]string) string {
+	return strings.TrimSpace(headerValueFold(headers, "ETag"))
+}
+
+// retryAfterFromHeaders 解析响应头 Retry-After（秒数/HTTP-date），复用 sproxy pkg/httpc 实现。
+func retryAfterFromHeaders(headers map[string]string) time.Duration {
+	v := strings.TrimSpace(headerValueFold(headers, "Retry-After"))
+	if v == "" {
+		return 0
+	}
+	h := make(http.Header)
+	h.Set("Retry-After", v)
+	return httpc.RetryAfter(&http.Response{Header: h})
 }
 
 // writeResponseBody 将响应体写入文件并通过 ProgressReader 跟踪进度。
@@ -847,19 +944,14 @@ func (e *HTTPExtractor) retryDownload(dlCtx context.Context, rPath, rawURL, prox
 			if !isHTTPStatusError(err) {
 				e.reportProxyFailure(proxyURL)
 			}
-			slog.Warn("Download attempt failed, retrying", "attempt", attempt, logutil.LogKeyURL, rawURL, logutil.LogKeyError, err)
+			delay := retryDelay(attempt, err)
+			slog.Warn("Download attempt failed, retrying", "attempt", attempt, "delay", delay, logutil.LogKeyURL, rawURL, logutil.LogKeyError, err)
 			// 测试钩子：在进入 sleep 前通知调用方
 			if hook := e.TestHookRetrySleep; hook != nil {
 				hook()
 			}
-			select {
-			case <-dlCtx.Done():
-				return dlCtx.Err()
-			default:
-				// 可取消退避（sproxy pkg/pipe 唯一等待实现）
-				if err := pipe.Sleep(dlCtx, time.Duration(attempt)*time.Second); err != nil {
-					return err
-				}
+			if err := pipe.Sleep(dlCtx, delay); err != nil {
+				return err
 			}
 			continue
 		}
@@ -876,6 +968,16 @@ func (e *HTTPExtractor) retryDownload(dlCtx context.Context, rPath, rawURL, prox
 	//（P1 修复：direct 命中后直连持续失败不再长期沿用陈旧缓存）。
 	e.reportDomainFailure(rawURL, proxyURL)
 	return fmt.Errorf("%w: max retries reached (%d)", ErrNoTry, maxRetries)
+}
+
+// retryDelay 返回第 attempt 次失败后的等待时长：默认 attempt 秒；若错误携带
+// sproxy pkg/downloader 的 RetryAfter（429/503）则优先遵循，并封顶 maxRetryAfterWait。
+func retryDelay(attempt int, err error) time.Duration {
+	delay := time.Duration(attempt) * time.Second
+	if after := sproxydownloader.RetryAfterOf(err); after > 0 {
+		delay = min(after, maxRetryAfterWait)
+	}
+	return delay
 }
 
 // isHTTPStatusError 判断错误是否为源站 HTTP 状态类错误（而非代理隧道层故障）。

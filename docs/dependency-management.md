@@ -36,6 +36,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/checksum`：SHA-256 摘要计算用 `checksum.Reader`，校验和比较用 `checksum.Equal`
   （大小写归一由调用方显式处理）。
 - `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径。
+- `pkg/downloader`：`RetryableError` / `RetryAfterOf` 用于 HTTP 429/5xx；重试循环优先遵循
+  `Retry-After`（并经 `pkg/httpc.RetryAfter` 解析秒数/HTTP-date）。
 
 新增上述能力时优先使用 sproxy pkg，而不是在本仓再写一份；如确需自实现，请在 PR
 说明与 `docs/current-capabilities.md` 记录原因。

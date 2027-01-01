@@ -12,6 +12,26 @@ import (
 	"github.com/cocomhub/download-manager/task"
 )
 
+func TestUniqueFilename_UsesCloudSafeRules(t *testing.T) {
+	cases := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{name: "query slash sanitized", url: "https://example.com/dir/video.mp4?token=a/b", want: "video.mp4_token=a_b"},
+		{name: "trailing slash", url: "https://example.com/dir/", want: "index.html"},
+		{name: "windows reserved", url: "https://example.com/CON", want: "_CON"},
+		{name: "invalid url falls back", url: "://bad", want: "download"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := uniqueFilename(tc.url, 0, map[string]bool{}); got != tc.want {
+				t.Fatalf("uniqueFilename(%q) = %q, want %q", tc.url, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestDuplicateFilename_NoDuplicates verifies that a normal URL list
 // produces expected filenames.
 func TestDuplicateFilename_NoDuplicates(t *testing.T) {
