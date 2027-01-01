@@ -36,6 +36,10 @@
 - 配置治理
   - 支持配置默认值、兼容迁移、在线更新、备份、回滚、diff、标签与备注
   - 支持运行时调整全局 worker、任务并发、刷新间隔
+- sproxy 通用运维桥（`/api/sproxymaint/*`，文档 `docs/sproxy-maintenance.md`）
+  - 事项列表/人工闭环（resolve）/重排（reopen）
+  - 卷元数据审计（meta-audit）与孤儿审计（orphans）原样透传（200/202/501 语义）
+  - 缺失分块修复（repair-chunks，返回 sproxy 报告）
 
 ## 核心模块映射
 

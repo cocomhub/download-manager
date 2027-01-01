@@ -31,6 +31,8 @@ type Server struct {
 	extMu       sync.Mutex
 	extRoutes   []extRoute
 	routerBuilt bool
+	// sproxyMaintFactory 是 sproxy 通用运维服务构造器（nil=按全局 sproxy 配置构造；测试可注入）。
+	sproxyMaintFactory func() (sproxyMaintService, error)
 }
 
 // SetFilesAllowSymlink 设置 /files/ 服务是否放行符号链接逃逸。
@@ -161,6 +163,12 @@ func (s *Server) Router() *mux.Router {
 	r.HandleFunc("/api/metrics/failures", s.failuresHandler).Methods("GET")
 	r.HandleFunc("/api/retry/overview", s.retryOverviewHandler).Methods("GET")
 	r.HandleFunc("/api/retry/retry-category", s.retryCategoryHandler).Methods("POST")
+	r.HandleFunc("/api/sproxymaint/issues", s.sproxyMaintListIssues).Methods("GET")
+	r.HandleFunc("/api/sproxymaint/issues/resolve", s.sproxyMaintResolveIssue).Methods("POST")
+	r.HandleFunc("/api/sproxymaint/issues/reopen", s.sproxyMaintReopenIssue).Methods("POST")
+	r.HandleFunc("/api/sproxymaint/volumes/{volume}/meta-audit", s.sproxyMaintMetaAudit).Methods("GET")
+	r.HandleFunc("/api/sproxymaint/volumes/{volume}/orphans", s.sproxyMaintOrphans).Methods("GET")
+	r.HandleFunc("/api/sproxymaint/volumes/{volume}/repair-chunks", s.sproxyMaintRepairChunks).Methods("POST")
 	r.HandleFunc("/api/system/shutdown", s.systemShutdownHandler).Methods("POST")
 
 	// Task UI Assets (custom JS/CSS registered by task types)
