@@ -18,6 +18,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/logutil"
 	"github.com/cocomhub/download-manager/remotesave"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // isCancelled 从 storage 重新读取对象状态检查是否已取消，
@@ -271,12 +272,19 @@ func (m *Manager) handleCompositeEmptyError(t core.Task, obj *model.DownloadObje
 		return
 	}
 
-	// 指数退避：2^(count-1) 秒，最大 3600 秒
+	// 指数退避：2^(count-1) 秒，最大 3600 秒（可被 Stop/ctx 打断，避免阻塞排空/退出）
 	backoff := min(time.Duration(1<<(count-1))*time.Second, time.Hour)
 	slog.Warn("Composite download with empty file list, re-resolving",
 		logutil.LogKeyTaskID, t.ID(), logutil.LogKeyURL, obj.URL, "attempt", count, "backoff", backoff)
 
-	time.Sleep(backoff)
+	sleepCtx, sleepCancel := m.stopAwareContext(context.Background())
+	serr := pipe.Sleep(sleepCtx, backoff)
+	sleepCancel()
+	if serr != nil {
+		slog.Info("Composite re-resolve backoff interrupted by stop",
+			logutil.LogKeyTaskID, t.ID(), logutil.LogKeyURL, obj.URL, logutil.LogKeyError, serr)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

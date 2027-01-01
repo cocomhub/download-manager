@@ -86,6 +86,20 @@ func TestFiles_MuxCleanPathRedirectsTraversal(t *testing.T) {
 	}
 }
 
+func TestFiles_DotDotInsideFilenameAllowed(t *testing.T) {
+	r, _, root := filesTestSetup(t)
+	name := "episode..part1.mp4"
+	if err := os.WriteFile(filepath.Join(root, name), []byte("binary"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/files/"+name, nil)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 for filename containing '..'; body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestFiles_MIMETextHTMLRejected(t *testing.T) {
 	r, _, _ := filesTestSetup(t)
 

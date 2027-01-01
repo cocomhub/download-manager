@@ -23,6 +23,7 @@ import (
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 // GopeedDownloader 通过 Gopeed REST API 下发下载任务（磁力/直链）并轮询完成，
@@ -117,7 +118,7 @@ func NewGopeedDownloader(cfg config.Downloader) *GopeedDownloader {
 		downloadDir:  cfg.Gopeed.DownloadDir,
 		pollInterval: pollInterval,
 		timeout:      timeout,
-		httpClient:   &http.Client{Timeout: 30 * time.Second},
+		httpClient:   httpc.NewHTTPClient(httpc.Options{ClientTimeout: 30 * time.Second}),
 		status:       newStatusWriter(cfg.Gopeed.StatusFile),
 		tempSuffix:   cfg.Gopeed.TempSuffix,
 	}

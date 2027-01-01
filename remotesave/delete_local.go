@@ -51,7 +51,7 @@ func (s *Service) deleteLocalMainFileAfterSync(
 	if !ok || (entry.Status != model.RemoteFileStatusUploaded && entry.Status != model.RemoteFileStatusReused) {
 		return
 	}
-	if entry.RemotePath == "" || entry.SHA256 == "" || !strings.EqualFold(entry.SHA256, entry.RemoteSHA256) {
+	if entry.RemotePath == "" || entry.SHA256 == "" || !sha256Equal(entry.SHA256, entry.RemoteSHA256) {
 		s.Logger().Warn("remote-save delete_local: 主文件远端校验证据不完整，保留本地文件", "task_id", task.ID(), "url", obj.URL, "rel", rel)
 		return
 	}
@@ -81,7 +81,7 @@ func (s *Service) deleteLocalMainFileAfterSync(
 		s.Logger().Warn("remote-save delete_local: 本地 sha256 复算失败，保留", "task_id", task.ID(), "url", obj.URL, "path", abs, "error", herr)
 		return
 	}
-	if !strings.EqualFold(localSum, entry.SHA256) {
+	if !sha256Equal(localSum, entry.SHA256) {
 		s.Logger().Warn("remote-save delete_local: 本地文件已变化（与已上传 sha256 不一致），拒绝删除",
 			"task_id", task.ID(), "url", obj.URL, "path", abs, "local_sha256", localSum, "uploaded_sha256", entry.SHA256)
 		return
@@ -91,7 +91,7 @@ func (s *Service) deleteLocalMainFileAfterSync(
 		return
 	}
 	fi, serr := client.Stat(ctx, entry.RemotePath)
-	if serr != nil || fi == nil || fi.Checksum == "" || !strings.EqualFold(fi.Checksum, entry.SHA256) {
+	if serr != nil || fi == nil || fi.Checksum == "" || !sha256Equal(fi.Checksum, entry.SHA256) {
 		s.Logger().Warn("remote-save delete_local: 远端 Stat 核对不通过，保留本地文件",
 			"task_id", task.ID(), "url", obj.URL, "remote", entry.RemotePath, "error", serr)
 		return

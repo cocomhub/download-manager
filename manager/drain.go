@@ -109,4 +109,25 @@ func (m *Manager) notifyDrainDone() {
 	})
 }
 
+// stopAwareContext 返回一个在 Stop() 关闭 stopChan 时自动取消的派生 context，
+// 供长等待（退避/小对象重试）可中断退出；调用方必须调用 cancel 释放。
+// stopChan 为 nil（轻量单测构造的零值 Manager）时退化为普通派生 context。
+func (m *Manager) stopAwareContext(parent context.Context) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	if m.stopChan == nil {
+		return ctx, cancel
+	}
+	go func() {
+		select {
+		case <-m.stopChan:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, cancel
+}
+
 var _ = logutil.LogKeyTaskID

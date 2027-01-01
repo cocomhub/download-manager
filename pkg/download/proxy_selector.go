@@ -21,6 +21,7 @@ import (
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 const (
@@ -387,7 +388,7 @@ func checkDirect(ctx context.Context, targetURL string, timeoutSecs int) bool {
 	if timeoutSecs <= 0 {
 		timeoutSecs = 3
 	}
-	client := &http.Client{Timeout: time.Duration(timeoutSecs) * time.Second}
+	client := httpc.NewHTTPClient(httpc.Options{ClientTimeout: time.Duration(timeoutSecs) * time.Second})
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, targetURL, nil)
 	if err != nil {
 		return false
@@ -427,7 +428,7 @@ func getProxyBandwidth(ctx context.Context, proxyURL, suffix string, timeoutSecs
 	if timeoutSecs <= 0 {
 		timeoutSecs = 3
 	}
-	client := &http.Client{Timeout: time.Duration(timeoutSecs) * time.Second}
+	client := httpc.NewHTTPClient(httpc.Options{ClientTimeout: time.Duration(timeoutSecs) * time.Second})
 	hreq, err := http.NewRequestWithContext(ctx, "GET", target, nil)
 	if err != nil {
 		return defaultMaxBandwidth

@@ -4,12 +4,15 @@
 package m3u8d
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestResolveURL(t *testing.T) {
@@ -63,6 +66,36 @@ func TestExtractKeyURL(t *testing.T) {
 				t.Errorf("extractKeyURL() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDownloadFileWithRetry_ContextCancelDuringBackoff(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	d, err := NewM3U8DEngine(&DownloadConfig{
+		InputURL:   srv.URL + "/stream.m3u8",
+		WorkDir:    t.TempDir(),
+		MaxRetries: 3,
+	}, srv.Client())
+	if err != nil {
+		t.Fatalf("NewM3U8DEngine: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+	start := time.Now()
+	err = d.downloadFileWithRetry(ctx, srv.URL+"/seg.ts", filepath.Join(t.TempDir(), "seg.ts"))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(start); elapsed > 800*time.Millisecond {
+		t.Fatalf("cancel waited %s (old time.Sleep would block ~5s)", elapsed)
 	}
 }
 

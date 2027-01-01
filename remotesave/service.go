@@ -5,11 +5,8 @@ package remotesave
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path"
@@ -798,7 +795,7 @@ func (s *Service) syncFile(ctx context.Context, task core.Task, client Client, c
 			if serr != nil && !errors.Is(serr, sproxyclient.ErrNotFound) {
 				return model.RemoteFileState{Path: rel, Status: model.RemoteFileStatusFailed, Reason: "stat: " + serr.Error()}
 			}
-			if serr == nil && fi != nil && fi.Checksum != "" && (strings.EqualFold(fi.Checksum, entry.RemoteSHA256) || strings.EqualFold(fi.Checksum, entry.SHA256)) {
+			if serr == nil && fi != nil && fi.Checksum != "" && (sha256Equal(fi.Checksum, entry.RemoteSHA256) || sha256Equal(fi.Checksum, entry.SHA256)) {
 				meta, merr := BuildMeta(task, obj, rel, remote, st.Size(), st.ModTime(), entry.SHA256, cfg)
 				if merr == nil {
 					hash, _ := MetaHash(meta)
@@ -826,18 +823,18 @@ func (s *Service) syncFile(ctx context.Context, task core.Task, client Client, c
 		if uerr != nil {
 			return model.RemoteFileState{Path: rel, Status: model.RemoteFileStatusFailed, Reason: "upload: " + uerr.Error()}
 		}
-		if !strings.EqualFold(sum, sha) {
+		if !sha256Equal(sum, sha) {
 			man.Put(ManifestEntry{Path: rel, ObjectURL: obj.URL, RemotePath: remote, Size: st.Size(), MTimeNs: st.ModTime().UnixNano(), SHA256: sha, Status: model.RemoteFileStatusFailed, Reason: "upload checksum mismatch"})
 			return model.RemoteFileState{Path: rel, Status: model.RemoteFileStatusFailed, Reason: "upload checksum mismatch"}
 		}
 		fi, serr = client.Stat(ctx, remote)
-		if serr != nil || fi == nil || !strings.EqualFold(fi.Checksum, sha) {
+		if serr != nil || fi == nil || !sha256Equal(fi.Checksum, sha) {
 			man.Put(ManifestEntry{Path: rel, ObjectURL: obj.URL, RemotePath: remote, Size: st.Size(), MTimeNs: st.ModTime().UnixNano(), SHA256: sha, Status: model.RemoteFileStatusFailed, Reason: "remote checksum unavailable/mismatch"})
 			return model.RemoteFileState{Path: rel, Status: model.RemoteFileStatusFailed, Reason: "remote checksum unavailable/mismatch"}
 		}
 	case serr != nil:
 		return model.RemoteFileState{Path: rel, Status: model.RemoteFileStatusFailed, Reason: "stat: " + serr.Error()}
-	case fi.Checksum != "" && strings.EqualFold(fi.Checksum, sha):
+	case fi.Checksum != "" && sha256Equal(fi.Checksum, sha):
 		status = model.RemoteFileStatusReused
 	default:
 		reason := "checksum_mismatch"
@@ -1225,30 +1222,4 @@ func saveDir(task core.Task) string {
 		return t.SaveDir()
 	}
 	return ""
-}
-
-func hashFile(ctx context.Context, p string) (string, error) {
-	f, err := os.Open(p)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	buf := make([]byte, 128<<10)
-	for {
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		n, rerr := f.Read(buf)
-		if n > 0 {
-			_, _ = h.Write(buf[:n])
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			return "", rerr
-		}
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }

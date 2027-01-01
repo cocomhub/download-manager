@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+
+	"github.com/cocomhub/sproxy/pkg/checksum"
 )
 
 // ComputeFileMD5 计算文件的 MD5 校验值，返回 Base64 和十六进制两种格式。
@@ -108,21 +110,8 @@ func TryGetMd5(headers map[string]string) string {
 func MD5HexEqual(a, b string) bool { return md5HexEqual(a, b) }
 
 func md5HexEqual(a, b string) bool {
-	if len(a) != len(b) || len(a) != 32 {
+	if len(a) != 32 || len(b) != 32 {
 		return false
 	}
-	for i := 0; i < len(a); i++ {
-		ca := a[i]
-		cb := b[i]
-		if ca >= 'A' && ca <= 'F' {
-			ca += 'a' - 'A'
-		}
-		if cb >= 'A' && cb <= 'F' {
-			cb += 'a' - 'A'
-		}
-		if ca != cb {
-			return false
-		}
-	}
-	return true
+	return checksum.Equal(strings.ToLower(a), strings.ToLower(b))
 }

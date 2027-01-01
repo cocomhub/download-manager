@@ -29,6 +29,8 @@ import (
 
 	sproxyclient "github.com/cocomhub/sproxy/pkg/client"
 	sproxyfilename "github.com/cocomhub/sproxy/pkg/cloudfilename"
+	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // SproxyCloudDownloader 经 sproxy cloud download API 提交 URL 到云端下载/转存。
@@ -157,7 +159,7 @@ func NewSproxyCloudDownloader(cfg config.SproxyCloudConfig) *SproxyCloudDownload
 		apiToken:     cfg.APIToken,
 		pollEvery:    pollEvery,
 		timeout:      timeout,
-		httpClient:   &http.Client{Timeout: clientTimeout(cfg.ClientTimeout)},
+		httpClient:   httpc.NewHTTPClient(httpc.Options{ClientTimeout: clientTimeout(cfg.ClientTimeout), Isolated: true}),
 		sig:          sig,
 		sigEnabled:   sigEnabled,
 		ak:           cfg.AccessKey,
@@ -1126,12 +1128,7 @@ func (d *SproxyCloudDownloader) submitSig(ctx context.Context, shareURL, savePat
 
 // sleepCtx 等待 d 时长或 ctx 结束；返回 false 表示 ctx 已取消（调用方应停止轮询）。
 func sleepCtx(ctx context.Context, d time.Duration) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case <-time.After(d):
-		return true
-	}
+	return pipe.Sleep(ctx, d) == nil
 }
 
 // errRotateRateLimited 表示主动轮换被 1h 限频挡住（未真正换 SK）。401 应急路径据此

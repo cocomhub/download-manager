@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 // StdlibTransport 是基于标准库 net/http 的 Transport 实现。
@@ -35,20 +37,16 @@ type StdlibTransport struct {
 // NewStdlibTransport 创建并返回一个 StdlibTransport 实例。
 func NewStdlibTransport() *StdlibTransport {
 	return &StdlibTransport{
-		client: &http.Client{
-			// 不使用全局 Timeout，拆分为连接超时 + 响应头超时，
-			// 避免大文件下载被 5 分钟超时截断。
-			Transport: &http.Transport{
-				MaxIdleConns:          100,
-				MaxIdleConnsPerHost:   10,
-				IdleConnTimeout:       30 * time.Second,
-				ResponseHeaderTimeout: 30 * time.Second,
-				DialContext: (&net.Dialer{
-					Timeout:   30 * time.Second,
-					KeepAlive: 30 * time.Second,
-				}).DialContext,
-			},
-		},
+		client: httpc.NewHTTPClient(httpc.Options{Transport: &http.Transport{
+			MaxIdleConns:          100,
+			MaxIdleConnsPerHost:   10,
+			IdleConnTimeout:       30 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			DialContext: (&net.Dialer{
+				Timeout:   30 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}).DialContext,
+		}}),
 		dLimiter:     NewDomainLimiter(),
 		proxyClients: make(map[string]*http.Client),
 	}
@@ -72,7 +70,7 @@ func (t *StdlibTransport) proxyClientFor(proxyURL string) *http.Client {
 	// 基座克隆：保留超时/连接池配置，仅覆写 Proxy。
 	base := t.client.Transport.(*http.Transport).Clone()
 	base.Proxy = http.ProxyURL(pu)
-	c := &http.Client{Transport: base}
+	c := httpc.NewHTTPClient(httpc.Options{Transport: base})
 	t.proxyClients[proxyURL] = c
 	return c
 }

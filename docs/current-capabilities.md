@@ -40,6 +40,15 @@
   - 事项列表/人工闭环（resolve）/重排（reopen）
   - 卷元数据审计（meta-audit）与孤儿审计（orphans）原样透传（200/202/501 语义）
   - 缺失分块修复（repair-chunks，返回 sproxy 报告）
+- sproxy pkg 基础能力复用（直接依赖 `github.com/cocomhub/sproxy/pkg/*`，不再各处重写）
+  - `pkg/httpc`：统一 HTTP 客户端构造（共享/隔离连接池、明确超时、状态码错误语义）——
+    覆盖 native transport、gopeed、sproxy_cloud、代理/带宽探测、booksite、m3u8d
+  - `pkg/pipe`：可取消退避等待（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
+    sproxy_cloud 轮询、HTTP 下载重试；Stop 可中断长退避避免拖住退出）
+  - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
+    MD5 hex 大小写不敏感比较统一收口）
+  - `pkg/cloudfilename`：sproxy cloud 保存名校验与服务端 `Safe` 规则同源
+  - `pkg/pathguard`：`/files/` 相对路径清洗与 `..`/绝对路径穿越拦截
 
 ## 核心模块映射
 

@@ -24,6 +24,22 @@
 - 依赖变更后运行 `go mod tidy`（根 module 与 `cmd/playwright-server` 子 module 均需）并提交
   `go.mod` + `go.sum`。
 
+## sproxy pkg 复用约定
+
+download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接复用，避免在本仓重新
+ 实现相同机制（提高稳定性/可维护性/数据完整性）：
+
+- `pkg/httpc`：HTTP 客户端构造统一入口（`NewHTTPClient`/`New`）；共享池不要调用
+  `CloseIdleConnections`，需要显式关闭的实例用 `Isolated: true`。
+- `pkg/pipe`：退避/重试等待用 `pipe.Sleep(ctx, d)` 或 `pipe.Retry`，保证可被 ctx/Stop 取消；
+  禁止用不可中断的 `time.Sleep` 做长退避。
+- `pkg/checksum`：SHA-256 摘要计算用 `checksum.Reader`，校验和比较用 `checksum.Equal`
+  （大小写归一由调用方显式处理）。
+- `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径。
+
+新增上述能力时优先使用 sproxy pkg，而不是在本仓再写一份；如确需自实现，请在 PR
+说明与 `docs/current-capabilities.md` 记录原因。
+
 ## 私有 module 访问
 
 本项目依赖同组织的私有 module（`github.com/cocomhub/sproxy`）。Go 默认通过公共 proxy（`proxy.golang.org`）与公共 sum 校验服务拉取依赖，私有仓库需要额外配置。

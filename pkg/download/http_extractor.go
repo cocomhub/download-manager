@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // errHTTPStatus 标记「源站 HTTP 状态类错误」（源站返回非预期状态码）。
@@ -855,13 +856,9 @@ func (e *HTTPExtractor) retryDownload(dlCtx context.Context, rPath, rawURL, prox
 			case <-dlCtx.Done():
 				return dlCtx.Err()
 			default:
-				// 使用 timer 在 ctx 取消时及时释放
-				timer := time.NewTimer(time.Duration(attempt) * time.Second)
-				select {
-				case <-timer.C:
-				case <-dlCtx.Done():
-					timer.Stop()
-					return dlCtx.Err()
+				// 可取消退避（sproxy pkg/pipe 唯一等待实现）
+				if err := pipe.Sleep(dlCtx, time.Duration(attempt)*time.Second); err != nil {
+					return err
 				}
 			}
 			continue

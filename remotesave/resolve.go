@@ -148,7 +148,7 @@ func (s *Service) ResolveConflict(ctx context.Context, taskID, objectURL, rel, a
 		if uerr != nil {
 			return fmt.Errorf("overwrite: 上传失败: %w", uerr)
 		}
-		if !strings.EqualFold(sum, sha) {
+		if !sha256Equal(sum, sha) {
 			return fmt.Errorf("overwrite: 上传后 sha256 不一致")
 		}
 		if uerr := client.UpdateMeta(ctx, remote, meta); uerr != nil {
@@ -166,7 +166,7 @@ func (s *Service) ResolveConflict(ctx context.Context, taskID, objectURL, rel, a
 		if uerr != nil {
 			return fmt.Errorf("rename: 上传/复用失败: %w", uerr)
 		}
-		if !strings.EqualFold(sum, sha) {
+		if !sha256Equal(sum, sha) {
 			return fmt.Errorf("rename: 上传后 sha256 不一致")
 		}
 		if uerr := client.UpdateMeta(ctx, newRemote, meta); uerr != nil {
@@ -240,7 +240,7 @@ func (s *Service) resolveCloudConflict(ctx context.Context, task core.Task, cfg 
 			if uerr != nil {
 				return fmt.Errorf("overwrite: 上传失败: %w", uerr)
 			}
-			if !strings.EqualFold(sum, sha) {
+			if !sha256Equal(sum, sha) {
 				return fmt.Errorf("overwrite: 上传后 sha256 不一致")
 			}
 			if uerr := client.UpdateMeta(ctx, remote, meta); uerr != nil {
@@ -274,7 +274,7 @@ func (s *Service) resolveCloudConflict(ctx context.Context, task core.Task, cfg 
 			if uerr != nil {
 				return fmt.Errorf("rename: 上传/复用失败: %w", uerr)
 			}
-			if !strings.EqualFold(sum, sha) {
+			if !sha256Equal(sum, sha) {
 				return fmt.Errorf("rename: 上传后 sha256 不一致")
 			}
 			if uerr := client.UpdateMeta(ctx, newRemote, meta); uerr != nil {
