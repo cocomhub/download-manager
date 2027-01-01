@@ -348,6 +348,8 @@ func TestHTTPExtractorResume(t *testing.T) {
 				return func(w http.ResponseWriter, r *http.Request) {
 					if r.Header.Get("Range") != "" {
 						sawRange.Store(true)
+						// 合法的 206 必须带与续传起点一致的 Content-Range。
+						w.Header().Set("Content-Range", "bytes 8-22/23")
 					}
 					w.WriteHeader(http.StatusPartialContent)
 					_, _ = w.Write([]byte("resumed_content"))

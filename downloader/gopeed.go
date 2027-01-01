@@ -23,6 +23,7 @@ import (
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
@@ -338,7 +339,7 @@ func (d *GopeedDownloader) resultPath(obj *model.DownloadObject, files []gopeedF
 		}
 		return filepath.Join(dlDir, f.Name)
 	}
-	base := filepath.Base(obj.URL)
+	base := cloudfilename.DefaultFromURL(obj.URL)
 	return filepath.Join(dlDir, base)
 }
 
