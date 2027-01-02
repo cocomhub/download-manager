@@ -32,12 +32,14 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/httpc`：HTTP 客户端构造统一入口（`NewHTTPClient`/`New`）；共享池不要调用
   `CloseIdleConnections`，需要显式关闭的实例用 `Isolated: true`。
 - `pkg/pipe`：退避/重试等待用 `pipe.Sleep(ctx, d)` 或 `pipe.Retry`，保证可被 ctx/Stop 取消；
-  禁止用不可中断的 `time.Sleep` 做长退避。
+  禁止用不可中断的 `time.Sleep` 做长退避；带重试策略的循环优先 `pipe.Retry`（统一
+  Attempts/Backoff/Retryable/OnRetry 语义）。
 - `pkg/checksum`：SHA-256 摘要计算用 `checksum.Reader`，校验和比较用 `checksum.Equal`
   （大小写归一由调用方显式处理）；小对象哈希也优先复用 `checksum.Reader(bytes.NewReader(...))`。
 - `pkg/errtext`：错误转日志/API 文案用 `errtext.String(err)`（nil ⇒ 空串）或
   `errtext.StringOrUnknown(err)`（nil ⇒ "unknown"，响应体/结果字段用）。
-- `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径。
+- `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径；
+  从用户标题/URL 生成落盘文件名必须经 `cloudfilename.Safe` / `DefaultFromURL`（禁止只做 `/`→`_`）。
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。

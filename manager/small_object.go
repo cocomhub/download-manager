@@ -270,32 +270,23 @@ func (m *Manager) processSO(req smallObjectRequest) {
 
 	// 小对象重试：最多 3 次，指数退避（可由 Stop 取消，避免退出被阻塞）
 	const maxAttempts = 3
-	var err error
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		dlParent, parentCancel := m.stopAwareContext(context.Background())
-		dlCtx, cancel := context.WithTimeout(dlParent, 5*time.Minute)
-		err = download.Get(dlCtx, req.info.URL, req.info.SavePath)
-		cancel()
-		parentCancel()
-		if err == nil {
-			break
-		}
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-			break
-		}
-		if attempt < maxAttempts {
-			backoff := time.Duration(attempt*5) * time.Second
+	stopCtx, stopCancel := m.stopAwareContext(context.Background())
+	defer stopCancel()
+	err := pipe.Retry(stopCtx, pipe.Env{}, pipe.Policy{
+		Attempts: maxAttempts,
+		Backoff:  func(attempt int) time.Duration { return time.Duration(attempt*5) * time.Second },
+		Retryable: func(err error) bool {
+			return !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled)
+		},
+		OnRetry: func(attempt int, delay time.Duration, err error) {
 			slog.Warn("Small-object download failed, retrying", logutil.LogKeyTaskID, req.taskID,
-				"url", req.info.URL, "rel", req.info.Rel, "attempt", attempt, "backoff", backoff, logutil.LogKeyError, err)
-			sleepCtx, sleepCancel := m.stopAwareContext(context.Background())
-			serr := pipe.Sleep(sleepCtx, backoff)
-			sleepCancel()
-			if serr != nil {
-				err = serr
-				break
-			}
-		}
-	}
+				"url", req.info.URL, "rel", req.info.Rel, "attempt", attempt, "backoff", delay, logutil.LogKeyError, err)
+		},
+	}, func(ctx context.Context, _ int) error {
+		dlCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		return download.Get(dlCtx, req.info.URL, req.info.SavePath)
+	})
 	if err != nil && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
 		slog.Error("Small-object download failed after retries", logutil.LogKeyTaskID, req.taskID,
 			"url", req.info.URL, "rel", req.info.Rel, logutil.LogKeyError, err)
