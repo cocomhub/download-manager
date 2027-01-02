@@ -27,6 +27,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/logutil"
 
+	"github.com/cocomhub/sproxy/pkg/checksum"
 	sproxyclient "github.com/cocomhub/sproxy/pkg/client"
 	sproxyfilename "github.com/cocomhub/sproxy/pkg/cloudfilename"
 	"github.com/cocomhub/sproxy/pkg/httpc"
@@ -896,6 +897,44 @@ func (d *SproxyCloudDownloader) localDownload(ctx context.Context, obj *model.Do
 	return nil
 }
 
+// ctxFileReader 在每次 Read 前检查 context，让 checksum.Reader 可被取消。
+type ctxFileReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxFileReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
+
+// verifyLocalFileChecksum 用 sproxy pkg/checksum 复算本地文件 SHA-256 并与期望值比较；
+// want 为空时跳过（兼容无 checksum 的旧服务端/下载器）。
+func verifyLocalFileChecksum(ctx context.Context, path, want string) error {
+	want = strings.ToLower(strings.TrimSpace(want))
+	if want == "" {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open 校验文件: %w", err)
+	}
+	defer f.Close()
+	got, err := checksum.Reader(ctxFileReader{ctx: ctx, r: f})
+	if err != nil {
+		return fmt.Errorf("本地 sha256 计算失败: %w", err)
+	}
+	if !checksum.Equal(got, want) {
+		return fmt.Errorf("本地 sha256 不一致: want=%s got=%s", want, got)
+	}
+	return nil
+}
+
 // pullBackToSavePath 用 FileClient 以 kind=cloud_task 下载任务原始文件到本地 SavePath。
 func (d *SproxyCloudDownloader) pullBackToSavePath(ctx context.Context, task *sproxyclient.CloudTask, savePath string) error {
 	// 原子落盘：先写 .partial，成功后 rename 到 savePath。直接写 savePath 时，进程被强杀/
@@ -906,6 +945,12 @@ func (d *SproxyCloudDownloader) pullBackToSavePath(ctx context.Context, task *sp
 		sproxyclient.WithChunkedKind(sproxyclient.DownloadKindCloudTask)); err != nil {
 		_ = os.Remove(tmp)
 		return err
+	}
+	// 数据完整性：服务端任务提供了 SHA-256 checksum 时，先本地复算比对再改名，
+	// 防止下载链路静默损坏被当成 completed 产物。
+	if err := verifyLocalFileChecksum(ctx, tmp, task.Checksum); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("pullback verify %s: %w", savePath, err)
 	}
 	if err := os.Rename(tmp, savePath); err != nil {
 		_ = os.Remove(tmp)

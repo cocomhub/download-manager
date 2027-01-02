@@ -49,7 +49,7 @@
   - `pkg/pipe`：可取消退避等待（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
     sproxy_cloud 轮询、HTTP 下载重试；Stop 可中断长退避避免拖住退出）
   - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
-    MD5 hex 大小写不敏感比较统一收口）
+    MD5 hex 大小写不敏感比较统一收口、sproxy_cloud 拉回本地前按任务 checksum 复算校验）
   - `pkg/downloader`：`RetryableError`/`RetryAfterOf` 接入 429/5xx 重试等待（遵循
     `Retry-After` 并封顶 10 分钟）；`ValidateURLHost` 提供可选 SSRF 防护（`downloader.http.block_private_ips=true`
     时拒绝环回/私有/保留 IP 及重定向目标，默认 false）；URL 列表与 Gopeed 回退文件名也使用 `pkg/cloudfilename`
