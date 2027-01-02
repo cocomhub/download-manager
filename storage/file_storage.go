@@ -6,20 +6,18 @@ package storage
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/pkg/logutil"
-	"github.com/cocomhub/sproxy/pkg/state"
+	"github.com/cocomhub/download-manager/pkg/statefile"
 )
 
 type FileStorage struct {
@@ -30,11 +28,9 @@ type FileStorage struct {
 	saveInterval time.Duration
 	saveTimer    *time.Timer
 	loaded       bool // 是否已从文件加载（惰性加载标记）
-	// stateStore/stateKey: 路径满足 <root>/<type>/<name>.json 时复用 sproxy pkg/state
-	// 的 LocalStateStore（同目录 tmp + fsync + close + 有界 rename 重试）落盘，
-	// 保持文件路径/格式不变；不满足映射时回退旧 tmp+rename 实现。
-	stateStore *state.LocalStateStore
-	stateKey   string
+	// store: JSON 路径映射到 sproxy pkg/state.LocalStateStore（保持原路径/格式）；
+	// 非 .json 路径自动回退同类原子写实现。
+	store *statefile.Store
 }
 
 func NewFileStorage(config map[string]string) (*FileStorage, error) {
@@ -61,10 +57,7 @@ func NewFileStorage(config map[string]string) (*FileStorage, error) {
 		filePath:     path,
 		objects:      make(map[string]*model.DownloadObject),
 		saveInterval: interval,
-	}
-	if store, key, ok := stateStoreForPath(path); ok {
-		fs.stateStore = store
-		fs.stateKey = key
+		store:        statefile.New(path),
 	}
 
 	// 惰性加载：不在构造时读全量文件（启动内存峰值优化）。
@@ -93,52 +86,13 @@ func (s *FileStorage) ensureLoaded() error {
 	return s.loadFromFile()
 }
 
-// stateStoreForPath 尝试把路径映射为 sproxy pkg/state 的 key（保持文件路径不变）：
-// <root>/<type>/<name>.json → root=<root>，key=<type>/<name>。
-// 仅当路径以 .json 结尾且段名通过 state.ValidateKey 校验时启用；否则回退旧实现。
-func stateStoreForPath(path string) (*state.LocalStateStore, string, bool) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil, "", false
-	}
-	base := filepath.Base(abs)
-	if filepath.Ext(base) != ".json" {
-		return nil, "", false
-	}
-	dir := filepath.Dir(abs)
-	root := filepath.Dir(dir)
-	typeSeg := filepath.Base(dir)
-	name := strings.TrimSuffix(base, ".json")
-	if typeSeg == "" || typeSeg == "." || typeSeg == string(filepath.Separator) || name == "" {
-		return nil, "", false
-	}
-	key := typeSeg + "/" + name
-	if err := state.ValidateKey(key); err != nil {
-		return nil, "", false
-	}
-	return state.NewLocalStateStore(root, slog.Default()), key, true
-}
-
 func (s *FileStorage) loadFromFile() error {
 	// 调用方必须已持锁（ensureLoaded 或构造后首次加载）。
-
-	if s.stateStore != nil {
-		data, err := s.stateStore.Get(context.Background(), s.stateKey)
-		if err != nil {
-			if errors.Is(err, state.ErrKeyNotFound) {
-				return nil
-			}
-			return err
-		}
-		return s.decodeObjects(data)
-	}
-
-	if _, err := os.Stat(s.filePath); os.IsNotExist(err) {
-		return nil // Return empty list if file doesn't exist
-	}
-
-	data, err := os.ReadFile(s.filePath)
+	data, err := s.store.Read(context.Background())
 	if err != nil {
+		if os.IsNotExist(err) {
+			return nil // Return empty list if file doesn't exist
+		}
 		return err
 	}
 	return s.decodeObjects(data)
@@ -269,21 +223,8 @@ func (s *FileStorage) saveLocked() error {
 		return err
 	}
 
-	// 优先用 sproxy pkg/state 原子写（fsync + rename 重试）；非 .json 路径回退旧实现。
-	if s.stateStore != nil {
-		if err := s.stateStore.Put(context.Background(), s.stateKey, data); err != nil {
-			return err
-		}
-		s.dirty = false
-		return nil
-	}
-
-	// Write to temp file first then rename for atomic write
-	tmpPath := s.filePath + ".tmp"
-	if err := os.WriteFile(tmpPath, data, 0644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpPath, s.filePath); err != nil {
+	// 优先用 sproxy pkg/state 原子写（fsync + rename 重试）；非 .json 路径走同类回退实现。
+	if err := s.store.Write(context.Background(), data); err != nil {
 		return err
 	}
 

@@ -23,6 +23,7 @@ import (
 	"github.com/cocomhub/download-manager/storage"
 	_ "github.com/cocomhub/download-manager/task/urllist"
 	_ "github.com/cocomhub/download-manager/task/urllist/ui"
+	"github.com/cocomhub/sproxy/pkg/tempclean"
 	"github.com/gofrs/flock"
 )
 
@@ -184,6 +185,13 @@ func main() {
 	logutil.InitLogger(cfg.Log)
 
 	slog.Info("runtime mode", "mode", cfg.Runtime.Mode, "download", cfg.Runtime.Download.Enabled, "scheduler", cfg.Runtime.Scheduler.Enabled)
+
+	// 周期清理 sproxy 客户端/baidupcs 等遗留临时目录（启动立即扫一次 + 默认每小时；
+	// 只清理命中已知前缀且超龄的项，失败 best-effort 不影响主流程）。
+	tempCleanCtx, tempCleanCancel := context.WithCancel(context.Background())
+	defer tempCleanCancel()
+	stopTempClean := tempclean.Start(tempCleanCtx, slog.Default(), tempclean.DefaultInterval, tempclean.DefaultMaxAge)
+	defer stopTempClean()
 
 	// Ensure single instance with file lock
 	fl := acquireLock(cfg)

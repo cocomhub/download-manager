@@ -27,6 +27,7 @@ var Levels = map[string]int{
 	"github.com/cocomhub/download-manager/pkg/configutil":  0,
 	"github.com/cocomhub/download-manager/pkg/opjobs":      0,
 	"github.com/cocomhub/download-manager/pkg/sproxymaint": 1,
+	"github.com/cocomhub/download-manager/pkg/statefile":   0,
 	"github.com/cocomhub/download-manager/pkg/titlegroup":  0,
 	"github.com/cocomhub/download-manager/web":             0,
 
