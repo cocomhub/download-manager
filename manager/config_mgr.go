@@ -10,6 +10,7 @@ import (
 )
 
 type AuditInfo struct {
+	Action  string
 	Author  string
 	Source  string
 	Message string
@@ -31,6 +32,12 @@ func (m *Manager) RollbackConfig(filename string, audit *AuditInfo) error {
 	cfg, err := m.configSvc.RollbackLoad(filename)
 	if err != nil {
 		return err
+	}
+	if audit == nil {
+		audit = &AuditInfo{}
+	}
+	if audit.Action == "" {
+		audit.Action = "config.rollback"
 	}
 	return m.UpdateConfig(cfg, audit)
 }

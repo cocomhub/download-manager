@@ -81,6 +81,9 @@
     `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
   - `pkg/errtext`：API 错误响应/批量结果统一用 `errtext.StringOrUnknown(err)` 转文案
     （nil 安全，避免空错误文本与 nil panic 语义分裂）
+  - `pkg/audit`：配置变更（更新/回滚）在写入备份备注/标签后追加 `sproxy/pkg/audit.FileJournal`
+    事件日志（`<work_dir>/audit/config.audit.log`，SyncAlways/4MiB 轮转/16MiB 上限）；
+    `GET /api/config/audit?action=&limit=` 读取条目（缺省 scope=dm.config，limit 100 上限 500）
   - `pkg/units/sizex`：pikget 进度/汇总的字节展示复用 `sizex.FormatHuman`（单位映射为 KB/MB/GB
     保持既有文案）；分块大小展示复用 `sizex.ByteSize.String`；配置/CLI 解析复用 `ParseSize`
   - `pkg/compressx`：GET `/api/*` 的 JSON 响应按 `Accept-Encoding: gzip` 压缩
