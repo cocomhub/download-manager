@@ -21,6 +21,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/logutil"
 	sproxydownloader "github.com/cocomhub/sproxy/pkg/downloader"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/iostream"
 	"github.com/cocomhub/sproxy/pkg/matchrule"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
@@ -679,7 +680,7 @@ func writeResponseBody(body io.ReadCloser, rPath string, startOffset, totalSize 
 	}
 
 	reader := buildProgressReader(body, startOffset, totalSize, req, w)
-	if _, cErr := io.Copy(file, reader); cErr != nil {
+	if _, cErr := iostream.CopyFull(file, reader); cErr != nil {
 		return fmt.Errorf("failed to write file: %w", cErr)
 	}
 	// Call Done to ensure 100% progress is reported

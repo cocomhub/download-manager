@@ -10,7 +10,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/download/m3u8d"
 	"github.com/cocomhub/download-manager/pkg/logutil"
-	"io"
+	"github.com/cocomhub/sproxy/pkg/iostream"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -434,7 +434,7 @@ func ConcatM3U8Segments(localM3U8Path, workDir, outPath string) error {
 		if err != nil {
 			return fmt.Errorf("segment %s: %w", segPath, err)
 		}
-		if _, err := io.Copy(out, f); err != nil {
+		if _, err := iostream.CopyFull(out, f); err != nil {
 			f.Close()
 			return err
 		}

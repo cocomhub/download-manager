@@ -53,6 +53,7 @@
   - `pkg/pipe`：可取消退避等待/重试（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
     sproxy_cloud 轮询/401 提交重试、HTTP 下载重试；Stop 可中断长退避避免拖住退出）；小对象下载与
     分页抓取使用 `pipe.Retry` 统一退避/取消/日志回调语义
+  - `pkg/iostream`：文件/响应体落盘拷贝（Gopeed 跨设备 copyFile、HLS 分片拼接、HTTP 响应写盘、m3u8d 分片下载）改用 `iostream.CopyFull`，避免目标 Writer 短写导致静默截断
   - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
     MD5 hex 大小写不敏感比较统一收口、sproxy_cloud 拉回本地前按任务 checksum 复算校验、
     remotesave MetaHash 与 pikget 文件 SHA-256 复用 `checksum.Reader`）
