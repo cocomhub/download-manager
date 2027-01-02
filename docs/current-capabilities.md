@@ -46,6 +46,7 @@
   - `pkg/httpc`：统一 HTTP 客户端构造（共享/隔离连接池、明确超时、状态码错误语义）——
     覆盖 native transport、gopeed、sproxy_cloud、代理/带宽探测、booksite、m3u8d；
     booksite 抓取使用 `httpc.New` + `PolicyFast` 重试（`pkg/netutil.DefaultTransport` 共享传输）
+  - `pkg/files.TokenBucket`：新增 `downloader.http.bandwidth_limit`（如 `5MiB/s`，空=不限速）；StdlibTransport 用共享字节令牌桶包装响应体读取（ctx 取消立即返回；非 ReaderFrom 目标同样限速）
   - `pkg/netutil`：共享池用 `DefaultTransport`；需要自定义字段的 transport（native
     StdlibTransport、scraper_get）以 `IsolatedTransport` 为基座继承 TLSHandshakeTimeout/
     HTTP2 默认调校，再显式覆盖连接池与代理语义

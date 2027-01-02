@@ -224,6 +224,9 @@ func diffHTTPFields(c, b Config) []Change {
 	if c.Downloader.HTTP.BlockPrivateIPs != b.Downloader.HTTP.BlockPrivateIPs {
 		changes = append(changes, Change{Path: "downloader.http.block_private_ips", A: c.Downloader.HTTP.BlockPrivateIPs, B: b.Downloader.HTTP.BlockPrivateIPs})
 	}
+	if c.Downloader.HTTP.BandwidthLimit != b.Downloader.HTTP.BandwidthLimit {
+		changes = append(changes, Change{Path: "downloader.http.bandwidth_limit", A: c.Downloader.HTTP.BandwidthLimit, B: b.Downloader.HTTP.BandwidthLimit})
+	}
 	return changes
 }
 

@@ -64,6 +64,13 @@ func newDownloaderFromConfig(cfg config.Downloader) *DownloaderAdapter {
 	if len(cfg.DomainLimits) > 0 {
 		tr.SetDomainLimits(cfg.DomainLimits)
 	}
+	if cfg.HTTP.BandwidthLimit != "" {
+		if rate, err := download.ParseBandwidthLimit(cfg.HTTP.BandwidthLimit); err != nil {
+			slog.Warn("Invalid bandwidth_limit ignored", "bandwidth_limit", cfg.HTTP.BandwidthLimit, "error", err)
+		} else {
+			tr.SetBandwidthLimit(rate)
+		}
+	}
 
 	// 创建代理选择器
 	var sel download.Selector

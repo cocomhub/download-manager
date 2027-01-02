@@ -99,6 +99,8 @@ type DcHTTP struct {
 	// BlockPrivateIPs 为 true 时 native HTTP 下载拒绝环回/私有/保留 IP（含重定向目标），
 	// 复用 sproxy pkg/downloader.ValidateURLHost 做 SSRF 防护；默认 false 保持本地/内网可用。
 	BlockPrivateIPs bool `yaml:"block_private_ips,omitempty" json:"block_private_ips,omitempty"`
+	// BandwidthLimit 下载带宽上限（ByteSize/s，如 "5MiB/s"；空 = 不限速）。
+	BandwidthLimit string `yaml:"bandwidth_limit,omitempty" json:"bandwidth_limit,omitempty"`
 }
 
 type DcProxy struct {
@@ -491,7 +493,7 @@ func isHTTPConfigured(h DcHTTP) bool {
 	return h.TimeoutSeconds != 0 || h.IdleConnTimeoutSeconds != 0 ||
 		h.MaxIdleConns != 0 || h.MaxIdleConnsPerHost != 0 ||
 		h.DefaultUserAgent != "" || h.DisableInjectBrowserLikeHeaders ||
-		h.BlockPrivateIPs || len(h.Md5SkipPatterns) > 0
+		h.BlockPrivateIPs || len(h.Md5SkipPatterns) > 0 || h.BandwidthLimit != ""
 }
 
 func isProxyConfigured(p DcProxy) bool {

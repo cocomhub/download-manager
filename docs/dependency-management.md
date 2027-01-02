@@ -46,6 +46,7 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
   展示口径不要在本仓另写一套循环，仅按需映射单位文案。
 - `pkg/audit`：需要持久化操作审计时复用 `FileJournal`（LayoutGlobal + Scope + SyncMode；
   `SyncAlways` 保证每条落盘；`Dir` 由 `ensurePrivateDir` 建 0700；写后记得 `Close`）。
+- `pkg/files.TokenBucket`：字节级带宽限速复用 sproxy 令牌桶（`NewTokenBucket(rate,burst)` + `WaitN(ctx,n)`）；不要自写 sleep 限速。
 - `pkg/compressx`：HTTP 响应/归档压缩算法（gzip/zstd/brotli）统一入口；需要压缩流式响应时
   用 `NewWriter(algo, w, level)` 并在结束时 Close（gzip/zstd/brotli 的尾部在 Close 写出）。
 - `pkg/jobreg`：按 key 惰性创建/复用单飞作业对象（`GetOrCreate` mk 必须轻量，不能做 IO；
