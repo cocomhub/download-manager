@@ -9,22 +9,41 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/cocomhub/sproxy/pkg/downloader"
 	"github.com/cocomhub/sproxy/pkg/media"
+	"github.com/cocomhub/sproxy/pkg/media/ffprobe"
 )
 
 // runProbe 实现 probe 子命令：调用 sproxy pkg/downloader.FFProbe 探测本地文件/URL 的分辨率。
 func runProbe(args []string, stdout, stderr io.Writer) int {
-	return runProbeWith(downloader.NewFFProbe(""), args, stdout, stderr)
+	return runProbeWith(downloader.NewFFProbe(""), probeLocalKeyframes, args, stdout, stderr)
 }
 
-// runProbeWith 接受可注入 MediaProber（测试用假实现，避免测试依赖 ffprobe 可执行文件）。
-func runProbeWith(prober downloader.MediaProber, args []string, stdout, stderr io.Writer) int {
+// keyframeProbe 探测本地 MP4 关键帧偏移（默认 sproxy pkg/media/ffprobe.KeyframeOffsets）。
+type keyframeProbe func(path string) ([]int64, error)
+
+func probeLocalKeyframes(path string) ([]int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return ffprobe.KeyframeOffsets(f, fi.Size())
+}
+
+// runProbeWith 接受可注入 MediaProber/keyframeProbe（测试用假实现，避免依赖外部 ffprobe）。
+func runProbeWith(prober downloader.MediaProber, keyframes keyframeProbe, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("pikget probe", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	timeoutSec := fs.Int("timeout", 30, "ffprobe 超时(秒)")
+	keyframeFlag := fs.Bool("keyframes", false, "额外解析本地 MP4 关键帧偏移（sproxy media/ffprobe；仅本地文件）")
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "用法: pikget probe [flags] <本地文件|URL>\n\nFlags:\n")
 		fs.PrintDefaults()
@@ -70,6 +89,22 @@ func runProbeWith(prober downloader.MediaProber, args []string, stdout, stderr i
 		fmt.Fprintf(stdout, "  分辨率: %dx%d (%s)\n", res.Width, res.Height, label)
 	} else {
 		fmt.Fprintf(stdout, "  分辨率: %dx%d\n", res.Width, res.Height)
+	}
+	if *keyframeFlag {
+		if keyframes == nil {
+			fmt.Fprintf(stderr, "pikget probe: 关键帧探测不可用\n")
+			return exitFail
+		}
+		offsets, kerr := keyframes(target)
+		if kerr != nil {
+			fmt.Fprintf(stderr, "pikget probe: 关键帧解析失败: %v\n", kerr)
+			return exitFail
+		}
+		first := int64(0)
+		if len(offsets) > 0 {
+			first = offsets[0]
+		}
+		fmt.Fprintf(stdout, "  关键帧: %d 个（首帧 offset %d）\n", len(offsets), first)
 	}
 	return exitOK
 }

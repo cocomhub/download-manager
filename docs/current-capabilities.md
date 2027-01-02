@@ -91,7 +91,8 @@
     保持既有文案）；分块大小展示复用 `sizex.ByteSize.String`；配置/CLI 解析复用 `ParseSize`
   - `pkg/downloader` 媒体探测：新增 `pikget probe [--timeout N] <本地文件|URL>`，调用
     `downloader.NewFFProbe("").Probe` 并用 `downloader.ResolutionLabel` 输出 分辨率（如 1920x1080 (1080p)）；
-    用 `media.IsPlayableVideoName` 标注「浏览器可原生播放」
+    用 `media.IsPlayableVideoName` 标注「浏览器可原生播放」；`--keyframes` 对本地 MP4 复用
+    `media/ffprobe.KeyframeOffsets` 输出关键帧数量与首帧偏移
   - `pkg/compressx`：GET `/api/*` 的 JSON 响应按 `Accept-Encoding: gzip` 压缩
     （仅 2xx application/json；SSE/事件流与 `/files/` 透传，带 Vary: Accept-Encoding）
   - `pkg/jobreg`：`remotesave.Service` 的 manifest 按 taskID 单飞加载（`jobreg.GetOrCreate`

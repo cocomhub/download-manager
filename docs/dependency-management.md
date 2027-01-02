@@ -58,6 +58,7 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。
+- `pkg/media/ffprobe`：本地 MP4 关键帧解析复用 `KeyframeOffsets(readerAt,size)`；解析错误视为文件损坏/非 MP4。
 - `pkg/media`：视频扩展名判定（`IsVideoName` / `IsPlayableVideoName`）为全仓事实源，
   不得在 dm 内另建扩展名白名单（HTTP Content-Type 校验也走 `IsVideoName`）；`FFprobeAvailable()` 可用于能力探测（`/api/runtime`
   features.media_ffprobe）。
