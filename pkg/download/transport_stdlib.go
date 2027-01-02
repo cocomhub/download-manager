@@ -17,6 +17,7 @@ import (
 	"time"
 
 	sproxydownloader "github.com/cocomhub/sproxy/pkg/downloader"
+	"github.com/cocomhub/sproxy/pkg/files"
 	"github.com/cocomhub/sproxy/pkg/httpc"
 	"github.com/cocomhub/sproxy/pkg/netutil"
 )
@@ -39,6 +40,8 @@ type StdlibTransport struct {
 	blockPrivateIPs atomic.Bool
 	// idleBodyTimeout 是响应体读取空闲超时（0 = 不限制）；超时无数据则关闭 body。
 	idleBodyTimeout atomic.Int64
+	// bandwidthLimit 是下载带宽令牌桶（nil = 不限速）。
+	bandwidthLimit atomic.Pointer[files.TokenBucket]
 }
 
 // HTTPOptions 是 StdlibTransport 的 HTTP 行为选项；零值字段保持默认/不修改。
@@ -99,6 +102,15 @@ func NewStdlibTransport() *StdlibTransport {
 
 // SetBlockPrivateIPs 开关 SSRF 防护（默认 false 保持本地/内网下载可用）。
 func (t *StdlibTransport) SetBlockPrivateIPs(v bool) { t.blockPrivateIPs.Store(v) }
+
+// SetBandwidthLimit 设置下载带宽上限（字节/秒；<=0 表示不限速）。
+func (t *StdlibTransport) SetBandwidthLimit(bytesPerSec int64) {
+	if bytesPerSec <= 0 {
+		t.bandwidthLimit.Store(nil)
+		return
+	}
+	t.bandwidthLimit.Store(files.NewTokenBucket(bytesPerSec, bytesPerSec))
+}
 
 // checkRedirect 校验重定向目标（启用 SSRF 防护时），并保持标准库 10 跳上限。
 func (t *StdlibTransport) checkRedirect(req *http.Request, via []*http.Request) error {
@@ -227,6 +239,9 @@ func (t *StdlibTransport) RoundTrip(ctx context.Context, treq *TransportRequest)
 	respBody := resp.Body
 	if idle := time.Duration(t.idleBodyTimeout.Load()); idle > 0 {
 		respBody = newIdleTimeoutBody(resp.Body, idle)
+	}
+	if bucket := t.bandwidthLimit.Load(); bucket != nil {
+		respBody = newRateLimitedBody(ctx, respBody, bucket)
 	}
 
 	headers := make(map[string]string)
