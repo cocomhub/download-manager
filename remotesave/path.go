@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/cocomhub/sproxy/pkg/storage"
 )
 
 const (
@@ -57,6 +59,11 @@ func sanitizeRemoteRel(rel string) (string, error) {
 	full := strings.Join(out, "/")
 	if len(full) > maxRemotePathBytes {
 		return "", fmt.Errorf("远端路径过长（%d > %d）: %s", len(full), maxRemotePathBytes, full)
+	}
+	for _, seg := range out {
+		if !storage.ValidSegmentName(seg) {
+			return "", fmt.Errorf("远端路径段不符合 sproxy 存储规则: %q", seg)
+		}
 	}
 	return full, nil
 }

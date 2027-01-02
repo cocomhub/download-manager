@@ -57,8 +57,10 @@
     `Content-Range` 起点/总长与响应 `ETag`，不一致回退全量重下，避免拼接损坏文件；
     响应 ETag 在写盘前先持久化，失败重试时从最新文件大小继续（不再从旧偏移重复追加）
   - `pkg/cloudfilename`：保存名推导/校验与服务端 `Safe` 规则同源（url_list、gopeed 回退、
-    sproxy cloud）
+    sproxy cloud、pikget resolveDest）
   - `pkg/pathguard`：`/files/` 相对路径清洗与 `..`/绝对路径穿越拦截
+  - `pkg/storage`：`ValidSegmentName` 用于 remotesave 卷名/远端目录/路径段校验（与 sproxy
+    存储同口径，提前 fail-closed 避免到服务端才 400）
   - `pkg/state`：`pkg/statefile` 封装任意 JSON 路径到 `LocalStateStore`（保持原路径/格式）；
     `storage.FileStorage`、`remotesave` manifest（`*.json`）与 `deep.json` 均使用原子落盘
     （同目录 tmp + fsync + close + 有界 rename 重试）

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/cocomhub/download-manager/pkg/configutil"
+	"github.com/cocomhub/sproxy/pkg/storage"
 )
 
 // TaskConfig 是任务级 remote_save 配置（只允许路径，不允许账号）。
@@ -72,7 +73,7 @@ func ParseTaskConfig(extra map[string]any) (TaskConfig, error) {
 	if cfg.Volume == "" {
 		return cfg, fmt.Errorf("remote_save.enabled=true 时必须配置 volume")
 	}
-	if strings.ContainsAny(cfg.Volume, `/\`) || cfg.Volume == "." || cfg.Volume == ".." {
+	if !storage.ValidSegmentName(cfg.Volume) {
 		return cfg, fmt.Errorf("remote_save.volume 非法: %q", cfg.Volume)
 	}
 	dir, err := normalizeRemoteDir(cfg.Dir)
@@ -104,7 +105,7 @@ func normalizeRemoteDir(dir string) (string, error) {
 		if seg == "" || seg == "." || seg == ".." {
 			return "", fmt.Errorf("remote_save.dir 含非法段: %q", dir)
 		}
-		if sanitized := sanitizeRemoteSegment(seg, i == 0); sanitized != seg {
+		if sanitized := sanitizeRemoteSegment(seg, i == 0); sanitized != seg || !storage.ValidSegmentName(seg) {
 			return "", fmt.Errorf("remote_save.dir 含 sproxy 非法字符/保留名: %q", seg)
 		}
 	}
