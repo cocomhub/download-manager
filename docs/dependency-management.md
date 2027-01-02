@@ -41,7 +41,7 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/checksum`：SHA-256 摘要计算用 `checksum.Reader`，校验和比较用 `checksum.Equal`
   （大小写归一由调用方显式处理）；小对象哈希也优先复用 `checksum.Reader(bytes.NewReader(...))`。
 - `pkg/errtext`：错误转日志/API 文案用 `errtext.String(err)`（nil ⇒ 空串）或
-  `errtext.StringOrUnknown(err)`（nil ⇒ "unknown"，响应体/结果字段用）。
+  `errtext.StringOrUnknown(err)`（nil ⇒ "unknown"，响应体/结果字段用）；`pkg/opjobs` Job.Error 已统一。
 - `pkg/units/sizex`：字节大小解析/展示统一入口（`ParseSize`/`FormatHuman`/`ByteSize.String`）；
   展示口径不要在本仓另写一套循环，仅按需映射单位文案。
 - `pkg/audit`：需要持久化操作审计时复用 `FileJournal`（LayoutGlobal + Scope + SyncMode；

@@ -4,6 +4,7 @@
 package manager
 
 import (
+	"os"
 	"testing"
 
 	"github.com/cocomhub/sproxy/pkg/audit"
@@ -53,6 +54,19 @@ func TestConfigAuditAppendAndRead(t *testing.T) {
 	}
 	if len(onlyRollback) != 1 || onlyRollback[0].Action != "config.rollback" {
 		t.Fatalf("filtered entries = %+v", onlyRollback)
+	}
+}
+
+func TestFileSHA256(t *testing.T) {
+	p := t.TempDir() + "/abc.txt"
+	if err := os.WriteFile(p, []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := fileSHA256(p); got != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
+		t.Fatalf("fileSHA256 = %q", got)
+	}
+	if got := fileSHA256(p + ".missing"); got != "" {
+		t.Fatalf("missing file digest = %q, want empty", got)
 	}
 }
 

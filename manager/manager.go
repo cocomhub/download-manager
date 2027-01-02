@@ -907,6 +907,9 @@ func (m *Manager) writeBackupAndAudit(auditInfo *AuditInfo) {
 	if source != "" {
 		meta["source"] = source
 	}
+	if sum := fileSHA256(filepath.Join(config.GetWorkDir(), "config_backups", name)); sum != "" {
+		meta["sha256"] = sum
+	}
 	if err := appendConfigAudit(configAuditDir(), configAuditEntry{
 		Action: action,
 		Actor:  author,
