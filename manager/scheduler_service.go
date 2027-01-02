@@ -50,7 +50,7 @@ func (s *SchedulerService) Scan() {
 
 	// Phase 1: Scrape — discover new objects from tasks that support it.
 	// Run scrapes in detached goroutines with per-task ctx timeout and per-task
-	// dedup guard (scrapingTask) so a slow Scrape never overlaps itself.
+	// dedup guard (scrapingJobs) so a slow Scrape never overlaps itself.
 	// Do NOT wait — Phase 2 runs in parallel; scraped objects are persisted
 	// to storage and picked up by the next scan cycle's Phase 2.
 	m.tasks.Range(func(key, value any) bool {
@@ -62,7 +62,8 @@ func (s *SchedulerService) Scan() {
 			if taskCfg != nil && !taskCfg.GetScrapeEnabled(m.currentCfg()) {
 				return true // skip scraping for this task
 			}
-			if _, scraping := m.scrapingTask.LoadOrStore(taskID, true); scraping {
+			guard := m.scrapingJobs.GetOrCreate(taskID, func() any { return &taskGuard{} }).(*taskGuard)
+			if !guard.running.CompareAndSwap(false, true) {
 				slog.Debug("Scrape: previous run still in progress, skipping", logutil.LogKeyTaskID, taskID)
 				return true
 			}
@@ -74,7 +75,8 @@ func (s *SchedulerService) Scan() {
 					scrapeTimeout = time.Duration(v) * time.Second
 				}
 			}
-			go func(taskID string, sc core.Scraper, scrapeTimeout time.Duration) {
+			go func(taskID string, sc core.Scraper, scrapeTimeout time.Duration, guard *taskGuard) {
+				defer guard.running.Store(false)
 				ctx, cancel := context.WithTimeout(context.Background(), scrapeTimeout)
 				defer cancel()
 				done := make(chan error, 1)
@@ -97,8 +99,7 @@ func (s *SchedulerService) Scan() {
 					//nolint:errcheck // 通道值丢弃，非错误处理路径
 					<-done
 				}
-				m.scrapingTask.Delete(taskID)
-			}(taskID, sc, scrapeTimeout)
+			}(taskID, sc, scrapeTimeout, guard)
 		}
 		return true
 	})
@@ -112,7 +113,8 @@ func (s *SchedulerService) Scan() {
 
 	for _, t := range tasks {
 		// Check if task is already being processed
-		if _, processing := m.processingTask.LoadOrStore(t.ID(), true); processing {
+		guard := m.processingJobs.GetOrCreate(t.ID(), func() any { return &taskGuard{} }).(*taskGuard)
+		if !guard.running.CompareAndSwap(false, true) {
 			continue
 		}
 
@@ -123,7 +125,8 @@ func (s *SchedulerService) Scan() {
 // processTask 处理单个任务：按并发度约束从任务取待下载对象入队。
 func (s *SchedulerService) processTask(t core.Task) {
 	m := s.m
-	defer m.processingTask.Delete(t.ID())
+	guard := m.processingJobs.GetOrCreate(t.ID(), func() any { return &taskGuard{} }).(*taskGuard)
+	defer guard.running.Store(false)
 
 	// 排空模式：不再入队新对象（正在下载的由 worker 自然跑完）。
 	if m.drainMode.Load() {

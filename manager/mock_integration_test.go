@@ -218,14 +218,7 @@ func waitForSchedulerIdle(t *testing.T, mgr *Manager, taskID string) {
 	t.Helper()
 	assert.MustEventually(t, func() bool {
 		// 在途 processTask goroutine 仍在读对象列表并可能入队。
-		var processing bool
-		mgr.processingTask.Range(func(k, _ any) bool {
-			if k == taskID {
-				processing = true
-			}
-			return true
-		})
-		if processing {
+		if mgr.taskProcessing(taskID) {
 			return false
 		}
 		// 活跃下载槽位。

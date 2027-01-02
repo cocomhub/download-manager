@@ -23,6 +23,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/scrape"
 	"github.com/cocomhub/download-manager/remotesave"
 	"github.com/cocomhub/download-manager/storage"
+	"github.com/cocomhub/sproxy/pkg/jobreg"
 )
 
 // FailureRecord 描述单次下载失败记录，存储在环形缓冲区中供查询
@@ -38,6 +39,21 @@ type FailureRecord struct {
 type downloadRequest struct {
 	task core.Task
 	obj  *model.DownloadObject
+}
+
+// taskProcessing 报告 taskID 的 processTask 是否仍在进行。
+func (m *Manager) taskProcessing(taskID string) bool {
+	v, ok := m.processingJobs.Get(taskID)
+	if !ok {
+		return false
+	}
+	guard, ok := v.(*taskGuard)
+	return ok && guard.running.Load()
+}
+
+// taskGuard 是任务级单飞守卫：同一 taskID 的 scrape/process 不重叠。
+type taskGuard struct {
+	running atomic.Bool
 }
 
 type Manager struct {
@@ -66,11 +82,11 @@ type Manager struct {
 	// inflight 精确跟踪「真正在执行 download() 的对象」（worker 取出后开始下载即登记，
 	// 下载结束移除）。与 downloadingObj 不同——后者在入队时就登记，含排队项；
 	// inflight 只含 worker 正在 Download 的，用于排空(shutdown-by-drain)判据。
-	inflight       sync.Map // URL -> struct{}
-	processingTask sync.Map // TaskID -> bool (To track if task is being processed)
-	scrapingTask   sync.Map // TaskID -> bool (To dedupe concurrent Scrape per task)
-	failedCount    sync.Map // URL -> int (Failed download attempts)
-	metrics        sync.Map // TaskID -> *taskMetrics
+	inflight       sync.Map        // URL -> struct{}
+	processingJobs jobreg.Registry // taskID -> *taskGuard（processTask 单飞作业槽）
+	scrapingJobs   jobreg.Registry // taskID -> *taskGuard（Scrape 单飞作业槽）
+	failedCount    sync.Map        // URL -> int (Failed download attempts)
+	metrics        sync.Map        // TaskID -> *taskMetrics
 
 	// Event Bus
 	subscribers map[<-chan core.Event]chan core.Event

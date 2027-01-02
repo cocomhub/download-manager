@@ -43,7 +43,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/compressx`：HTTP 响应/归档压缩算法（gzip/zstd/brotli）统一入口；需要压缩流式响应时
   用 `NewWriter(algo, w, level)` 并在结束时 Close（gzip/zstd/brotli 的尾部在 Close 写出）。
 - `pkg/jobreg`：按 key 惰性创建/复用单飞作业对象（`GetOrCreate` mk 必须轻量，不能做 IO；
-  IO 放槽位内 `sync.Once` 执行）；`remotesave` manifest 加载复用该注册表避免重复读盘。
+  IO 放槽位内 `sync.Once` 执行）；`remotesave` manifest 加载与 Manager 任务级 scrape/process
+  单飞去重复用该注册表。
 - `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径；
   从用户标题/URL 生成落盘文件名必须经 `cloudfilename.Safe` / `DefaultFromURL`（禁止只做 `/`→`_`）。
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。

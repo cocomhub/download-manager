@@ -135,7 +135,7 @@ func (oc *ObjectController) UndoCancelObject(taskID, url string) error {
 	obj.SetProgress(0)
 	m.publish(core.Event{Type: core.EventObjectUpdate, Payload: obj})
 	m.publish(core.Event{Type: core.EventSharedObjectUpdate, Payload: obj})
-	// 通知调度器：不要直接调用 processTask，会绕过 processingTask 守卫
+	// 通知调度器：不要直接调用 processTask，会绕过 processingJobs 守卫
 	select {
 	case m.schedulerSignal <- struct{}{}:
 	default:
@@ -287,7 +287,7 @@ func (oc *ObjectController) RetryAllFailed(taskID string) error {
 		count++
 	}
 	if count > 0 {
-		// 通知调度器：不要直接调用 processTask，会绕过 processingTask 守卫
+		// 通知调度器：不要直接调用 processTask，会绕过 processingJobs 守卫
 		select {
 		case m.schedulerSignal <- struct{}{}:
 		default:
