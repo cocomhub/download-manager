@@ -17,6 +17,7 @@ import (
 
 	"github.com/cocomhub/download-manager/downloader"
 	"github.com/cocomhub/download-manager/pkg/download"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
 var (
@@ -97,8 +98,11 @@ func newScraper(cfg scraperConfig) *scraper {
 		}
 	}
 	return &scraper{
-		cfg:     cfg,
-		client:  &http.Client{Transport: tr, Timeout: time.Duration(timeout) * time.Second},
+		cfg: cfg,
+		client: httpc.NewHTTPClient(httpc.Options{
+			Transport:     tr,
+			ClientTimeout: time.Duration(timeout) * time.Second,
+		}),
 		headers: browserHeaders(""),
 	}
 }

@@ -52,6 +52,7 @@ func New(cfg config.Downloader) core.Downloader {
 func newDownloaderFromConfig(cfg config.Downloader) *DownloaderAdapter {
 	// 创建 StdlibTransport（带配置的超时和连接池参数）
 	tr := download.NewStdlibTransport()
+	tr.SetBlockPrivateIPs(cfg.HTTP.BlockPrivateIPs)
 	if len(cfg.DomainLimits) > 0 {
 		tr.SetDomainLimits(cfg.DomainLimits)
 	}

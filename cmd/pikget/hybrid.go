@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/sproxy/pkg/downloader"
+	"github.com/cocomhub/sproxy/pkg/httpc"
 	"github.com/cocomhub/sproxy/pkg/netutil"
 	syncpkg "github.com/cocomhub/sproxy/pkg/sync"
 	"github.com/cocomhub/sproxy/pkg/volume/ext/pikpak"
@@ -58,8 +59,8 @@ func newHybridHTTPClients(proxyURL string) (download, api *http.Client, err erro
 		tr.Proxy = http.ProxyURL(u)
 	}
 	// 下载：单请求最长 15min（CDN 限速慢）；API：30s（控制面短请求）。
-	return &http.Client{Timeout: 15 * time.Minute, Transport: tr},
-		&http.Client{Timeout: 30 * time.Second, Transport: tr}, nil
+	return httpc.NewHTTPClient(httpc.Options{Transport: tr, ClientTimeout: 15 * time.Minute}),
+		httpc.NewHTTPClient(httpc.Options{Transport: tr, ClientTimeout: 30 * time.Second}), nil
 }
 
 // newHybrid 装配 sproxy HybridDownloader。

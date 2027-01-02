@@ -59,7 +59,7 @@ auth:
 | `ffmpeg_path` | ffmpeg 路径（HLS 合并） |
 | `hls_auto_mark_as_fail` | HLS 下载失败自动标记 |
 | `filesystem` | 文件系统：`root_dir` / `log_dir` / `cache_dir` / `allow_paths` / `follow_symlinks` |
-| `http` | HTTP 客户端：`timeout_seconds` / `idle_conn_timeout_seconds` / `max_idle_conns` / `max_idle_conns_per_host` / `default_user_agent` / `disable_inject_browser_like_headers` |
+| `http` | HTTP 客户端：`timeout_seconds` / `idle_conn_timeout_seconds` / `max_idle_conns` / `max_idle_conns_per_host` / `default_user_agent` / `disable_inject_browser_like_headers` / `block_private_ips`（true 拒绝环回/私有/保留 IP，含重定向目标；默认 false） |
 | `proxy` | 代理决策：`force` / `list` / `decision_cache_ttl_secs` / `direct_probe_timeout_secs` / `bandwidth_path_suffix` |
 | `progress` | 进度回调：`min_percent_step` / `max_interval_seconds` |
 | `ffmpeg` | `path` / `extra_args` / `move_if_exists` / `external_hls_log` |

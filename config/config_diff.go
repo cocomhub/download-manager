@@ -221,6 +221,9 @@ func diffHTTPFields(c, b Config) []Change {
 	if c.Downloader.HTTP.DisableInjectBrowserLikeHeaders != b.Downloader.HTTP.DisableInjectBrowserLikeHeaders {
 		changes = append(changes, Change{Path: "downloader.http.disable_inject_browser_like_headers", A: c.Downloader.HTTP.DisableInjectBrowserLikeHeaders, B: b.Downloader.HTTP.DisableInjectBrowserLikeHeaders})
 	}
+	if c.Downloader.HTTP.BlockPrivateIPs != b.Downloader.HTTP.BlockPrivateIPs {
+		changes = append(changes, Change{Path: "downloader.http.block_private_ips", A: c.Downloader.HTTP.BlockPrivateIPs, B: b.Downloader.HTTP.BlockPrivateIPs})
+	}
 	return changes
 }
 
