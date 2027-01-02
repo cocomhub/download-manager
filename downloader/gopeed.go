@@ -338,7 +338,8 @@ func (d *GopeedDownloader) resultPath(obj *model.DownloadObject, files []gopeedF
 		if f.Name == "" {
 			continue
 		}
-		return filepath.Join(dlDir, f.Name)
+		// Gopeed 返回的产物名不可信：经 cloudfilename.Safe 归一，避免 ../ 或绝对路径逃出下载目录。
+		return filepath.Join(dlDir, cloudfilename.Safe(f.Name))
 	}
 	base := cloudfilename.DefaultFromURL(obj.URL)
 	return filepath.Join(dlDir, base)

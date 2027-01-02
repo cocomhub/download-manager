@@ -21,6 +21,7 @@ import (
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
 	sproxyclient "github.com/cocomhub/sproxy/pkg/client"
+	"github.com/cocomhub/sproxy/pkg/jobreg"
 )
 
 // Options 是 Service 的装配注入面（测试用 fake client / fake persister）。
@@ -37,24 +38,30 @@ type Options struct {
 
 // Service 是远程保存引擎：只处理 completed 对象，逐文件 sha256 校验后上传。
 type Service struct {
-	opts       Options
-	ctx        context.Context
-	cancel     context.CancelFunc
-	wg         sync.WaitGroup
-	queue      chan request
-	inflight   sync.Map
-	manifests  sync.Map // taskID -> *Manifest
-	mu         sync.Mutex
-	objMu      sync.Mutex
-	objLocks   map[string]*objectLock
-	started    bool
-	metrics    remoteSaveMetrics
-	leaseMu    sync.Mutex
-	auditMu    sync.Mutex
-	leases     map[string]*taskLease
-	leaseOwner string
-	trendMu    sync.Mutex
-	trend      []TrendPoint
+	opts         Options
+	ctx          context.Context
+	cancel       context.CancelFunc
+	wg           sync.WaitGroup
+	queue        chan request
+	inflight     sync.Map
+	manifestJobs jobreg.Registry // taskID -> *manifestSlot（单飞加载）
+	manifestIDs  sync.Map        // taskID -> struct{}（flush 遍历用）
+	mu           sync.Mutex
+	objMu        sync.Mutex
+	objLocks     map[string]*objectLock
+	started      bool
+	metrics      remoteSaveMetrics
+	leaseMu      sync.Mutex
+	auditMu      sync.Mutex
+	leases       map[string]*taskLease
+	leaseOwner   string
+	trendMu      sync.Mutex
+	trend        []TrendPoint
+}
+
+type manifestSlot struct {
+	once sync.Once
+	m    *Manifest
 }
 
 type taskLease struct {
@@ -1165,23 +1172,29 @@ func (s *Service) sproxyCfg() config.Sproxy {
 }
 
 func (s *Service) manifest(taskID string) *Manifest {
-	if v, ok := s.manifests.Load(taskID); ok {
-		return v.(*Manifest)
-	}
-	m, err := LoadManifest(filepath.Join(s.opts.WorkDir, "remote_save"), taskID)
-	if err != nil {
-		s.Logger().Warn("remote-save manifest load failed", "task_id", taskID, "error", err)
-	}
-	if m == nil {
-		m = &Manifest{entries: map[string]ManifestEntry{}}
-	}
-	actual, _ := s.manifests.LoadOrStore(taskID, m)
-	return actual.(*Manifest)
+	slot := s.manifestJobs.GetOrCreate(taskID, func() any { return &manifestSlot{} }).(*manifestSlot)
+	slot.once.Do(func() {
+		m, err := LoadManifest(filepath.Join(s.opts.WorkDir, "remote_save"), taskID)
+		if err != nil {
+			s.Logger().Warn("remote-save manifest load failed", "task_id", taskID, "error", err)
+		}
+		if m == nil {
+			m = &Manifest{entries: map[string]ManifestEntry{}}
+		}
+		slot.m = m
+		s.manifestIDs.Store(taskID, struct{}{})
+	})
+	return slot.m
 }
 
 func (s *Service) flushAllManifests() {
-	s.manifests.Range(func(_, v any) bool {
-		_ = v.(*Manifest).Flush()
+	s.manifestIDs.Range(func(k, _ any) bool {
+		taskID, _ := k.(string)
+		if v, ok := s.manifestJobs.Get(taskID); ok {
+			if slot, ok := v.(*manifestSlot); ok && slot.m != nil {
+				_ = slot.m.Flush()
+			}
+		}
 		return true
 	})
 }

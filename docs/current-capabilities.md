@@ -61,8 +61,9 @@
   - 下载续传完整性：带 `If-Range`（不再对 partial 发 `If-None-Match`），校验 206
     `Content-Range` 起点/总长与响应 `ETag`，不一致回退全量重下，避免拼接损坏文件；
     响应 ETag 在写盘前先持久化，失败重试时从最新文件大小继续（不再从旧偏移重复追加）
-  - `pkg/cloudfilename`：保存名推导/校验与服务端 `Safe` 规则同源（url_list、gopeed 回退、
-    sproxy cloud、pikget resolveDest、task/path_strategy 标题生成文件名（修复 `..`/`\` 路径穿越与 Windows 非法名））
+  - `pkg/cloudfilename`：保存名推导/校验与服务端 `Safe` 规则同源（url_list、gopeed 回退与
+    Gopeed 返回产物名清洗、sproxy cloud、pikget resolveDest、task/path_strategy 标题生成文件名
+    （修复 `..`/`\` 路径穿越与 Windows 非法名））
   - `pkg/pathguard`：`/files/` 相对路径清洗与 `..`/绝对路径穿越拦截
   - `pkg/storage`：`ValidSegmentName` 用于 remotesave 卷名/远端目录/路径段校验（与 sproxy
     存储同口径，提前 fail-closed 避免到服务端才 400）
@@ -80,6 +81,8 @@
     `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
   - `pkg/errtext`：API 错误响应/批量结果统一用 `errtext.StringOrUnknown(err)` 转文案
     （nil 安全，避免空错误文本与 nil panic 语义分裂）
+  - `pkg/jobreg`：`remotesave.Service` 的 manifest 按 taskID 单飞加载（`jobreg.GetOrCreate`
+    + `sync.Once` 槽位，并发只加载一次且共享同一实例；`manifestIDs` 记录已加载任务供 flush）
 
 ## 核心模块映射
 
