@@ -95,6 +95,8 @@ func (s *Server) Router() *mux.Router {
 	// Global write middleware: blocks non-GET/HEAD requests when writes are disabled.
 	// Individual route .Methods() still restrict to specific HTTP methods on top of this.
 	r.Use(s.writeMiddleware)
+	// JSON API 响应压缩（GET /api/*，仅 Accept-Encoding: gzip）。
+	r.Use(gzipMiddleware)
 
 	// Custom NotFoundHandler: return JSON for unmatched routes.
 	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
