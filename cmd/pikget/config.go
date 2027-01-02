@@ -25,6 +25,7 @@ type httpConfig struct {
 	Proxy       string   `yaml:"proxy"`
 	TimeoutSecs int      `yaml:"timeout_secs"`
 	MaxRetries  int      `yaml:"max_retries"`
+	LimitRate   string   `yaml:"limit_rate"` // 直链下载带宽上限（ByteSize/s，如 5MiB/s；空=不限速）
 	Headers     []string `yaml:"headers"`
 }
 

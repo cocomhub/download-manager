@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -150,5 +151,13 @@ func TestDownloadDirect_CtxCancel(t *testing.T) {
 	cancel()
 	if err := <-done; err == nil {
 		t.Fatal("expected error after cancel")
+	}
+}
+
+func TestDownloadDirectInvalidBandwidthLimit(t *testing.T) {
+	err := downloadDirect(t.Context(), "http://127.0.0.1:1/x", filepath.Join(t.TempDir(), "out.bin"),
+		httpOpts{maxRetry: 1, bandwidthLimit: "not-a-size"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "bandwidth_limit") {
+		t.Fatalf("invalid bandwidthLimit error = %v", err)
 	}
 }
