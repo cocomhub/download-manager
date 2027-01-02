@@ -76,6 +76,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "rebuild" {
 		return runRebuild(args[1:], stdout, stderr)
 	}
+	// probe 子命令：pikget probe <本地文件|URL> —— 用 ffprobe 探测分辨率
+	if len(args) > 0 && args[0] == "probe" {
+		return runProbe(args[1:], stdout, stderr)
+	}
 	fs := flag.NewFlagSet("pikget", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
