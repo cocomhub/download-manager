@@ -6,6 +6,7 @@ require github.com/cocomhub/download-manager v0.0.0
 
 require (
 	github.com/abema/go-mp4 v1.7.4 // indirect
+	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/cavaliergopher/grab/v3 v3.0.1 // indirect
 	github.com/cocomhub/sproxy v0.32.1-0.20270101174439-fb1e5a9a8588 // indirect
 	github.com/cocomhub/sproxy/pkg/media/ext/mp4 v0.24.1-0.20261028093500-97001375f3fc // indirect

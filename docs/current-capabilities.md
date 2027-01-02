@@ -81,6 +81,8 @@
     `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
   - `pkg/errtext`：API 错误响应/批量结果统一用 `errtext.StringOrUnknown(err)` 转文案
     （nil 安全，避免空错误文本与 nil panic 语义分裂）
+  - `pkg/compressx`：GET `/api/*` 的 JSON 响应按 `Accept-Encoding: gzip` 压缩
+    （仅 2xx application/json；SSE/事件流与 `/files/` 透传，带 Vary: Accept-Encoding）
   - `pkg/jobreg`：`remotesave.Service` 的 manifest 按 taskID 单飞加载（`jobreg.GetOrCreate`
     + `sync.Once` 槽位，并发只加载一次且共享同一实例；`manifestIDs` 记录已加载任务供 flush）
 
