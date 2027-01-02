@@ -49,7 +49,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
   `Retry-After`（并经 `pkg/httpc.RetryAfter` 解析秒数/HTTP-date）；`ValidateURLHost` 用于
   `downloader.http.block_private_ips` 可选 SSRF 防护（预检 URL、重定向、最终响应地址）。
 - `pkg/netutil`：共享传输池用 `DefaultTransport()`（site 抓取等长期复用）；需要显式关闭
-  空闲连接的实例仍用隔离连接池。
+  空闲连接的实例仍用隔离连接池；自定义 `http.Transport` 建议以 `IsolatedTransport()` 为基座
+  再覆盖字段，保留 TLS 握手超时/HTTP2 默认调校。
 
 新增上述能力时优先使用 sproxy pkg，而不是在本仓再写一份；如确需自实现，请在 PR
 说明与 `docs/current-capabilities.md` 记录原因。

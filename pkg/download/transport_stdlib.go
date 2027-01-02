@@ -18,6 +18,7 @@ import (
 
 	sproxydownloader "github.com/cocomhub/sproxy/pkg/downloader"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/netutil"
 )
 
 // StdlibTransport 是基于标准库 net/http 的 Transport 实现。
@@ -76,17 +77,21 @@ func NewStdlibTransport() *StdlibTransport {
 		dLimiter:     NewDomainLimiter(),
 		proxyClients: make(map[string]*http.Client),
 	}
+	// 以 sproxy netutil.IsolatedTransport 为基座：继承 TLSHandshakeTimeout(10s)、
+	// ForceAttemptHTTP2、ExpectContinueTimeout 等默认调校；显式 Proxy=nil 保持
+	// 原有「仅使用任务选择的代理、不读环境代理」语义。
+	tr := netutil.IsolatedTransport()
+	tr.Proxy = nil
+	tr.MaxIdleConns = 100
+	tr.MaxIdleConnsPerHost = 10
+	tr.IdleConnTimeout = 30 * time.Second
+	tr.ResponseHeaderTimeout = 30 * time.Second
+	tr.DialContext = (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}).DialContext
 	t.client = httpc.NewHTTPClient(httpc.Options{
-		Transport: &http.Transport{
-			MaxIdleConns:          100,
-			MaxIdleConnsPerHost:   10,
-			IdleConnTimeout:       30 * time.Second,
-			ResponseHeaderTimeout: 30 * time.Second,
-			DialContext: (&net.Dialer{
-				Timeout:   30 * time.Second,
-				KeepAlive: 30 * time.Second,
-			}).DialContext,
-		},
+		Transport:     tr,
 		CheckRedirect: t.checkRedirect,
 	})
 	return t

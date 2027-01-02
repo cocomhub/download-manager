@@ -650,7 +650,7 @@ func (d *GopeedDownloader) resolvePikPakShareURL(url string) (string, error) {
 		return "", err
 	}
 	httpReq.Header.Set("User-Agent", "Mozilla/5.0")
-	resp, err := d.httpClient.Get(url)
+	resp, err := d.httpClient.Do(httpReq)
 	if err != nil {
 		return "", err
 	}

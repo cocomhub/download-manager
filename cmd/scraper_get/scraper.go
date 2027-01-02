@@ -18,6 +18,7 @@ import (
 	"github.com/cocomhub/download-manager/downloader"
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/netutil"
 )
 
 var (
@@ -85,12 +86,13 @@ func newScraper(cfg scraperConfig) *scraper {
 	if timeout <= 0 {
 		timeout = 30
 	}
-	tr := &http.Transport{
-		MaxIdleConns:          100,
-		MaxIdleConnsPerHost:   10,
-		IdleConnTimeout:       30 * time.Second,
-		ResponseHeaderTimeout: time.Duration(timeout) * time.Second,
-	}
+	tr := netutil.IsolatedTransport()
+	// 保持旧行为：默认不读环境代理，仅显式配置标准代理时启用。
+	tr.Proxy = nil
+	tr.MaxIdleConns = 100
+	tr.MaxIdleConnsPerHost = 10
+	tr.IdleConnTimeout = 30 * time.Second
+	tr.ResponseHeaderTimeout = time.Duration(timeout) * time.Second
 	kind, rawProxy := download.ParseProxyKind(cfg.proxyURL)
 	if rawProxy != "" && kind == download.ProxyKindStandard {
 		if pu, err := url.Parse(rawProxy); err == nil {
