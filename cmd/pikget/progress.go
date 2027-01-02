@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/term"
+
+	"github.com/cocomhub/sproxy/pkg/units/sizex"
 )
 
 // 执行者状态（进度行状态列展示；空 = 未开始/下载中，由 line() 按进度推导 pending）。
@@ -444,15 +446,16 @@ func humanRate(speed float64) string {
 }
 
 // humanize 人类可读字节数（B/KB/MB/GB），保留 1 位小数。
+// 数值口径复用 sproxy sizex.FormatHuman（1024 进制），仅把展示单位映射为 KB/MB/GB。
 func humanize(v float64) string {
-	units := []string{"B", "KB", "MB", "GB", "TB"}
-	u := 0
-	for v >= 1024 && u < len(units)-1 {
-		v /= 1024
-		u++
+	if v <= 0 {
+		return "0 B"
 	}
-	if u == 0 {
-		return fmt.Sprintf("%d %s", int64(v), units[u])
-	}
-	return fmt.Sprintf("%.1f %s", v, units[u])
+	return strings.NewReplacer(
+		"KiB", "KB",
+		"MiB", "MB",
+		"GiB", "GB",
+		"TiB", "TB",
+		"PiB", "PB",
+	).Replace(sizex.FormatHuman(int64(v)))
 }

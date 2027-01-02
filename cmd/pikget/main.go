@@ -484,16 +484,8 @@ func runHash(files []string, stdout, stderr io.Writer) int {
 // humanBlock 把分块字节转为人类可读（256KiB/512KiB/1MiB/2MiB/4MiB）。
 func humanBlock(b int64) string {
 	switch b {
-	case 262144:
-		return "256KiB"
-	case 524288:
-		return "512KiB"
-	case 1048576:
-		return "1MiB"
-	case 2097152:
-		return "2MiB"
-	case 4194304:
-		return "4MiB"
+	case 262144, 524288, 1048576, 2097152, 4194304:
+		return sizex.ByteSize(b).String()
 	default:
 		return fmt.Sprintf("%d", b)
 	}
