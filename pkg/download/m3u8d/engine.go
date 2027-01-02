@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -25,6 +24,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/statefile"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/iostream"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
@@ -357,7 +357,7 @@ func (d *M3U8DEngine) downloadFileOnce(ctx context.Context, fileURL, localPath s
 		return err
 	}
 
-	if _, err := io.Copy(file, resp.Body); err != nil {
+	if _, err := iostream.CopyFull(file, resp.Body); err != nil {
 		file.Close()
 		os.Remove(localPath)
 		return err

@@ -25,6 +25,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/logutil"
 	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/iostream"
 	"github.com/cocomhub/sproxy/pkg/media"
 )
 
@@ -788,7 +789,7 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
+	if _, err := iostream.CopyFull(out, in); err != nil {
 		out.Close()
 		return err
 	}
