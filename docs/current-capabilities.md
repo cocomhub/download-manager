@@ -57,6 +57,8 @@
   - `pkg/cloudfilename`：保存名推导/校验与服务端 `Safe` 规则同源（url_list、gopeed 回退、
     sproxy cloud）
   - `pkg/pathguard`：`/files/` 相对路径清洗与 `..`/绝对路径穿越拦截
+  - `pkg/state`：`storage.FileStorage` 对 `.json` 路径复用 `LocalStateStore`（同目录 tmp +
+    fsync + 有界 rename 重试）落盘，保持原文件路径/格式不变；非 `.json` 路径保留旧实现
 
 ## 核心模块映射
 
