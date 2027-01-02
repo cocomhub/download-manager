@@ -23,6 +23,7 @@ import (
 	"github.com/cocomhub/sproxy/pkg/httpc"
 	"github.com/cocomhub/sproxy/pkg/iostream"
 	"github.com/cocomhub/sproxy/pkg/matchrule"
+	"github.com/cocomhub/sproxy/pkg/media"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
@@ -53,7 +54,8 @@ const (
 )
 
 var mediaExtensionSet = map[string]string{
-	".mp4":  mimePrefixVideo,
+	// 视频扩展名统一由 sproxy pkg/media.IsVideoName 判定（含 mkv/webm/ts/avi/rmvb 等）；
+	// 此处仅保留图片扩展与不在 media 表的 .av1。
 	".jpg":  mimePrefixImage,
 	".jpeg": mimePrefixImage,
 	".png":  mimePrefixImage,
@@ -566,8 +568,11 @@ func validateContentTypeByExtension(rawURL string, tresp *TransportResponse, w i
 	} else {
 		slog.Warn("Failed to parse URL for content-type validation", logutil.LogKeyURL, rawURL, logutil.LogKeyError, parseErr)
 	}
-	if ext := mediaExt; mediaExtensionSet[ext] != "" {
-		expectedPrefix := mediaExtensionSet[ext]
+	if ext := mediaExt; ext != "" {
+		expectedPrefix := expectedMediaPrefix(ext)
+		if expectedPrefix == "" {
+			return nil
+		}
 		ct := tresp.Headers["Content-Type"]
 		if ct == "" {
 			slog.Warn("Content-Type header is empty, skipping validation", "ext", ext, logutil.LogKeyURL, rawURL)
@@ -579,6 +584,15 @@ func validateContentTypeByExtension(rawURL string, tresp *TransportResponse, w i
 		}
 	}
 	return nil
+}
+
+// expectedMediaPrefix 返回扩展名期望的 Content-Type 前缀（空 = 不校验）。
+func expectedMediaPrefix(ext string) string {
+	// .dat 是通用容器扩展名（测试/历史路径也可能返回 octet-stream），保持旧口径不校验。
+	if ext != ".dat" && media.IsVideoName(ext) {
+		return mimePrefixVideo
+	}
+	return mediaExtensionSet[ext]
 }
 
 // getContentLength 从响应中提取完整资源大小（优先使用 Content-Range 中的总长）。
