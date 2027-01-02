@@ -86,7 +86,8 @@
   - `pkg/compressx`：GET `/api/*` 的 JSON 响应按 `Accept-Encoding: gzip` 压缩
     （仅 2xx application/json；SSE/事件流与 `/files/` 透传，带 Vary: Accept-Encoding）
   - `pkg/jobreg`：`remotesave.Service` 的 manifest 按 taskID 单飞加载（`jobreg.GetOrCreate`
-    + `sync.Once` 槽位，并发只加载一次且共享同一实例；`manifestIDs` 记录已加载任务供 flush）
+    + `sync.Once` 槽位，并发只加载一次且共享同一实例；`manifestIDs` 记录已加载任务供 flush）；
+    Manager 的 scrape/processTask 任务级去重改用 `jobreg.Registry` 槽位 `*taskGuard{running atomic.Bool}`
 
 ## 核心模块映射
 
