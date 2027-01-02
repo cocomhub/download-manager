@@ -38,6 +38,9 @@ func TestRunProbeSuccess(t *testing.T) {
 	if !strings.Contains(s, "1920x1080") || !strings.Contains(s, "1080p") {
 		t.Fatalf("output missing resolution: %q", s)
 	}
+	if !strings.Contains(s, "浏览器可原生播放: 是") {
+		t.Fatalf("output missing playable hint: %q", s)
+	}
 }
 
 func TestRunProbeFailure(t *testing.T) {

@@ -34,8 +34,10 @@ func (s *Server) filesHandler() http.Handler {
 			return
 		}
 		upath := r.URL.Path
+		cleanedRel := ""
 		if rel := strings.TrimPrefix(upath, "/"); rel != "" {
-			cleanedRel, verr := pathguard.ValidateFilePath(rel)
+			var verr error
+			cleanedRel, verr = pathguard.ValidateFilePath(rel)
 			if verr != nil {
 				writeJSONError(w, http.StatusForbidden, "forbidden", "invalid path")
 				return
@@ -59,7 +61,21 @@ func (s *Server) filesHandler() http.Handler {
 				}
 			}
 		}
-		f, err := os.Open(clean)
+		var (
+			f   *os.File
+			err error
+		)
+		// 默认安全路径：经 os.Root 相对打开（openat 语义），消除 EvalSymlinks → os.Open
+		// 之间的 symlink 交换 TOCTOU；filesAllowSymlink=true 时保持旧行为放行符号链接。
+		if cleanedRel != "" && !s.filesAllowSymlink {
+			if rootFS, rerr := os.OpenRoot(root); rerr == nil {
+				defer rootFS.Close()
+				f, err = rootFS.Open(filepath.FromSlash(cleanedRel))
+			}
+		}
+		if f == nil && err == nil {
+			f, err = os.Open(clean)
+		}
 		if err != nil {
 			writeJSONError(w, http.StatusNotFound, "not_found", "file not found")
 			return

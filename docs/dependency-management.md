@@ -53,6 +53,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
   单飞去重复用该注册表。
 - `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径；
   从用户标题/URL 生成落盘文件名必须经 `cloudfilename.Safe` / `DefaultFromURL`（禁止只做 `/`→`_`）。
+- `/files/` 本地文件服务：`pathguard.ValidateFilePath` 校验后默认经 `os.OpenRoot` 相对打开（消除
+  EvalSymlinks→os.Open 间 symlink 交换 TOCTOU；`files_allow_symlink=true` 保持旧语义）。
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/sproxy/pkg/downloader"
+	"github.com/cocomhub/sproxy/pkg/media"
 )
 
 // runProbe 实现 probe 子命令：调用 sproxy pkg/downloader.FFProbe 探测本地文件/URL 的分辨率。
@@ -56,6 +57,11 @@ func runProbeWith(prober downloader.MediaProber, args []string, stdout, stderr i
 		return exitFail
 	}
 	fmt.Fprintf(stdout, "%s\n", target)
+	playable := "否"
+	if media.IsPlayableVideoName(target) {
+		playable = "是"
+	}
+	fmt.Fprintf(stdout, "  浏览器可原生播放: %s\n", playable)
 	if res.Width <= 0 || res.Height <= 0 {
 		fmt.Fprintf(stdout, "  分辨率: 未知（探测结果为空）\n")
 		return exitOK
