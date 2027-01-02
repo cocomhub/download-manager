@@ -57,6 +57,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/media`：视频扩展名判定（`IsVideoName` / `IsPlayableVideoName`）为全仓事实源，
   不得在 dm 内另建扩展名白名单；`FFprobeAvailable()` 可用于能力探测（`/api/runtime`
   features.media_ffprobe）。
+- `pkg/leader`：进程级排他文件锁用 `AcquireFileLockNonBlocking`（`ErrFileLockBusy` 表示已占用；
+  `Release` 幂等关闭 fd），不再引入第二套 flock 实现。
 - `pkg/tempclean`：进程级遗留临时目录清理入口（启动扫一次 + 周期）；只清理命中 sproxy
   已知前缀且超龄的项。
 - `pkg/waitq`：通用资源等待队列（FIFO/优先级老化/取消/无惊群/统计）；`DomainLimiter`
