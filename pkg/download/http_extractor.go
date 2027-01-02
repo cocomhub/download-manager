@@ -338,6 +338,10 @@ func (e *HTTPExtractor) tryDownload(ctx context.Context, rPath, rawURL, proxyURL
 		return false, nil
 	}
 
+	// 提前持久化响应 ETag：本次写盘可能中途失败，续传重试/下次运行需用 If-Range
+	// 校验远端内容未变（sproxy HTTP 下载器同语义：ETag 伴侣必须先于写盘落盘）。
+	saveEtag(tresp, req)
+
 	totalSize := getContentLength(tresp)
 	if startOffset > 0 && totalSize > 0 && totalSize < startOffset {
 		slog.Info("Server content changed during resume, restarting download", "file", rPath, "serverSize", totalSize, "localSize", startOffset)
@@ -953,6 +957,9 @@ func (e *HTTPExtractor) retryDownload(dlCtx context.Context, rPath, rawURL, prox
 			if err := pipe.Sleep(dlCtx, delay); err != nil {
 				return err
 			}
+			// 失败尝试可能已向文件追加部分字节：下一次尝试必须从最新文件大小继续，
+			// 否则会从旧 startOffset 重新追加同一段，拼出损坏文件。
+			startOffset = resumeOffsetAfterFailure(rPath, startOffset)
 			continue
 		}
 		if !success {
@@ -978,6 +985,19 @@ func retryDelay(attempt int, err error) time.Duration {
 		delay = min(after, maxRetryAfterWait)
 	}
 	return delay
+}
+
+// resumeOffsetAfterFailure 返回失败重试后的续传偏移：取文件当前大小；
+// 文件不存在/非普通文件时回退 0（下次全量重下，避免从头丢失或空洞写）。
+func resumeOffsetAfterFailure(rPath string, fallback int64) int64 {
+	fi, err := os.Stat(rPath)
+	if err != nil || !fi.Mode().IsRegular() {
+		if err != nil {
+			return 0
+		}
+		return fallback
+	}
+	return fi.Size()
 }
 
 // isHTTPStatusError 判断错误是否为源站 HTTP 状态类错误（而非代理隧道层故障）。

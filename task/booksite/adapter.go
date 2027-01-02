@@ -6,6 +6,7 @@ package booksite
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"github.com/cocomhub/download-manager/model"
 	"github.com/cocomhub/download-manager/task"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/netutil"
 )
 
 // booksiteAdapter bridges the booksite Task's site-specific methods
@@ -25,7 +27,9 @@ import (
 // 分页模式：按漫画 ID 递增（page N → comic N），与 vikacg 相同使用
 // 「BuildPageURL 编码 page → RunScraper 解码发请求」的合成 URL 模式。
 type booksiteAdapter struct {
-	t *Task
+	t       *Task
+	apiBase string        // 默认 https://xkcd.com；测试可注入 httptest.Server URL
+	client  *httpc.Client // 可注入；默认构造带重试策略的 sproxy httpc 客户端
 }
 
 // Ensure adapter implements task.SiteAdapter.
@@ -60,7 +64,11 @@ func (a *booksiteAdapter) RunScraper(rawURL string) (string, error) {
 		return "", fmt.Errorf("invalid booksite page number in URL: %s", rawURL)
 	}
 
-	apiURL := fmt.Sprintf("https://xkcd.com/%d/info.0.json", page)
+	base := strings.TrimRight(a.apiBase, "/")
+	if base == "" {
+		base = "https://xkcd.com"
+	}
+	apiURL := fmt.Sprintf("%s/%d/info.0.json", base, page)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -69,18 +77,29 @@ func (a *booksiteAdapter) RunScraper(rawURL string) (string, error) {
 		return "", err
 	}
 	req.Header.Set("User-Agent", "download-manager-booksite/1.0")
-	resp, err := httpc.NewHTTPClient(httpc.Options{ClientTimeout: 30 * time.Second}).Do(req)
+	client := a.client
+	if client == nil {
+		client = httpc.New(httpc.Options{
+			Timeout:   30 * time.Second,
+			Retry:     httpc.PolicyFor(httpc.PolicyFast),
+			Transport: netutil.DefaultTransport(),
+		})
+	}
+	resp, err := client.Do(ctx, req)
 	if err != nil {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		if he, ok := errors.AsType[*httpc.HTTPError](err); ok {
+			if he.StatusCode == http.StatusNotFound {
+				// 超出最大 ID：返回空页（PagingScanner 空页熔断停止）。
+				return "", nil
+			}
+			return "", fmt.Errorf("xkcd API returned %d", he.StatusCode)
+		}
 		return "", err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
-		// 超出最大 ID：返回空页（PagingScanner 空页熔断停止）。
-		return "", nil
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("xkcd API returned %d", resp.StatusCode)
-	}
 	var comic comicInfo
 	if err := json.NewDecoder(resp.Body).Decode(&comic); err != nil {
 		return "", err
