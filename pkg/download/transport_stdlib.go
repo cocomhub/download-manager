@@ -36,6 +36,38 @@ type StdlibTransport struct {
 	proxyClients map[string]*http.Client
 	// blockPrivateIPs 为 true 时禁止访问私网/环回/保留 IP（SSRF 防护）。
 	blockPrivateIPs atomic.Bool
+	// idleBodyTimeout 是响应体读取空闲超时（0 = 不限制）；超时无数据则关闭 body。
+	idleBodyTimeout atomic.Int64
+}
+
+// HTTPOptions 是 StdlibTransport 的 HTTP 行为选项；零值字段保持默认/不修改。
+type HTTPOptions struct {
+	IdleConnTimeout     time.Duration
+	MaxIdleConns        int
+	MaxIdleConnsPerHost int
+	// IdleBodyTimeout > 0 时启用响应体空闲超时（每收到数据重置；超时无数据则中断读取）。
+	IdleBodyTimeout time.Duration
+}
+
+// SetHTTPOptions 应用配置的 HTTP 选项；关联的代理客户端缓存会清空以重新按新配置构建。
+func (t *StdlibTransport) SetHTTPOptions(o HTTPOptions) {
+	t.proxyMu.Lock()
+	if tr, ok := t.client.Transport.(*http.Transport); ok {
+		if o.IdleConnTimeout > 0 {
+			tr.IdleConnTimeout = o.IdleConnTimeout
+		}
+		if o.MaxIdleConns > 0 {
+			tr.MaxIdleConns = o.MaxIdleConns
+		}
+		if o.MaxIdleConnsPerHost > 0 {
+			tr.MaxIdleConnsPerHost = o.MaxIdleConnsPerHost
+		}
+	}
+	if o.IdleBodyTimeout > 0 {
+		t.idleBodyTimeout.Store(int64(o.IdleBodyTimeout))
+	}
+	t.proxyClients = make(map[string]*http.Client)
+	t.proxyMu.Unlock()
 }
 
 // NewStdlibTransport 创建并返回一个 StdlibTransport 实例。
@@ -187,18 +219,69 @@ func (t *StdlibTransport) RoundTrip(ctx context.Context, treq *TransportRequest)
 		}
 	}
 
+	respBody := resp.Body
+	if idle := time.Duration(t.idleBodyTimeout.Load()); idle > 0 {
+		respBody = newIdleTimeoutBody(resp.Body, idle)
+	}
+
 	headers := make(map[string]string)
 	for k := range resp.Header {
 		headers[k] = strings.Join(resp.Header.Values(k), ", ")
 	}
 
 	return &TransportResponse{
-		Body:          resp.Body,
+		Body:          respBody,
 		StatusCode:    resp.StatusCode,
 		ContentLength: resp.ContentLength,
 		Headers:       headers,
 		ProxyURL:      treq.ProxyURL,
 	}, nil
+}
+
+// idleTimeoutBody 是响应体读取空闲超时包装：首次 Read 启动定时器，有数据则重置，
+// 超时无数据时关闭底层 body 使阻塞中的 Read 返回错误；Close 停止定时器。
+// 语义对齐 sproxy pkg/downloader.HTTPDownloader 的 IdleTimeout（防半途卡死占满 worker）。
+type idleTimeoutBody struct {
+	body  io.ReadCloser
+	idle  time.Duration
+	mu    sync.Mutex
+	timer *time.Timer
+}
+
+func newIdleTimeoutBody(body io.ReadCloser, idle time.Duration) io.ReadCloser {
+	return &idleTimeoutBody{body: body, idle: idle}
+}
+
+func (r *idleTimeoutBody) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	if r.timer == nil {
+		r.timer = time.AfterFunc(r.idle, func() { _ = r.body.Close() })
+	}
+	r.mu.Unlock()
+	n, err := r.body.Read(p)
+	if n > 0 && err == nil {
+		r.mu.Lock()
+		if r.timer != nil {
+			r.timer.Reset(r.idle)
+		}
+		r.mu.Unlock()
+	} else if err != nil {
+		r.mu.Lock()
+		if r.timer != nil {
+			r.timer.Stop()
+		}
+		r.mu.Unlock()
+	}
+	return n, err
+}
+
+func (r *idleTimeoutBody) Close() error {
+	r.mu.Lock()
+	if r.timer != nil {
+		r.timer.Stop()
+	}
+	r.mu.Unlock()
+	return r.body.Close()
 }
 
 // SetDomainLimits 设置域名并发限制。

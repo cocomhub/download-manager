@@ -21,6 +21,8 @@
     置位的对象由 Manager 路由到 sproxy 云端下载（转存到后端卷 + 可选下载本地）；未配置
     `downloader.sproxy_cloud.api_url` 时回落默认下载器并在 `/api/runtime` 能力位置灰
   - 支持域名限流、进度回调、取消、重试、复合文件下载
+  - native HTTP 生效 `downloader.http.*` 连接池参数；`timeout_seconds` 作为响应体读取
+    空闲超时（对齐 sproxy HTTPDownloader IdleTimeout 语义，防连接半途卡死占满 worker）
   - 支持 m3u8/HLS 与 ffmpeg 处理链路
 - 状态管理
   - 支持对象 pending/downloading/completed/failed/canceled 生命周期
