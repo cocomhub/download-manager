@@ -64,6 +64,8 @@
     （同目录 tmp + fsync + close + 有界 rename 重试）
   - `pkg/tempclean`：进程启动立即清理 + 每小时清理 sproxy/baidupcs 遗留临时项（6h 超龄阈值；
     失败 best-effort 只记日志）
+  - `pkg/waitq`：域名并发限流等待队列复用 waitq（FIFO/无惊群/取消/统计），
+    `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
 
 ## 核心模块映射
 

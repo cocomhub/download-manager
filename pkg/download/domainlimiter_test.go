@@ -29,13 +29,7 @@ func TestDomainLimiterConcurrent(t *testing.T) {
 	wg.Wait()
 
 	// After all goroutines complete, cur should be 0
-	// 注意：同包测试直接访问私有字段是 Go 合法模式，外部包需通过导出方法访问。
-	dl.mu.Lock()
-
-	cur := dl.getCur("example.com").Load()
-
-	dl.mu.Unlock()
-	if cur != 0 {
+	if cur := dl.usedFor("example.com"); cur != 0 {
 		t.Errorf("expected cur to be 0 after all releases, got %d", cur)
 	}
 }
@@ -193,12 +187,7 @@ func TestDomainLimiterAcquireAlreadyCancelled(t *testing.T) {
 		t.Fatalf("expected context.Canceled for already-cancelled context, got %v", err)
 	}
 	// 验证 cur 未被增加
-	dl.mu.Lock()
-
-	cur := dl.getCur("example.com").Load()
-
-	dl.mu.Unlock()
-	if cur != 0 {
+	if cur := dl.usedFor("example.com"); cur != 0 {
 		t.Errorf("expected cur=0 after cancelled acquire, got %d", cur)
 	}
 }
@@ -221,10 +210,7 @@ func TestDomainLimiterAlreadyCancelledAllSlotsFull(t *testing.T) {
 	}
 
 	// 验证 waiter 队列未被污染
-	dl.mu.Lock()
-	waiters := len(dl.waiters["example.com"])
-	dl.mu.Unlock()
-	if waiters != 0 {
+	if waiters := dl.Waiting(); waiters != 0 {
 		t.Errorf("expected 0 waiters after cancelled acquire, got %d", waiters)
 	}
 
@@ -249,12 +235,8 @@ func TestDomainLimiterMultipleDomains(t *testing.T) {
 	}
 
 	// 验证各域名独立计数
-	dl.mu.Lock()
-
-	curA := dl.getCur("a.com").Load()
-	curB := dl.getCur("b.com").Load()
-
-	dl.mu.Unlock()
+	curA := dl.usedFor("a.com")
+	curB := dl.usedFor("b.com")
 	if curA != 1 {
 		t.Errorf("expected a.com cur=1, got %d", curA)
 	}
@@ -311,6 +293,67 @@ func TestDomainLimiterSetZeroMax(t *testing.T) {
 	dl.Release("https://example.com/file3")
 }
 
+func waitForCondition(t *testing.T, cond func() bool, msg string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal(msg)
+}
+
+func TestDomainLimiterWaitqFIFOAndStats(t *testing.T) {
+	dl := NewDomainLimiter()
+	dl.Set("example.com", 1)
+	if err := dl.Acquire(t.Context(), "https://example.com/slot"); err != nil {
+		t.Fatalf("Acquire slot: %v", err)
+	}
+
+	order := make(chan string, 2)
+	go func() {
+		if err := dl.Acquire(t.Context(), "https://example.com/a"); err == nil {
+			order <- "a"
+		}
+	}()
+	waitForCondition(t, func() bool { return dl.Waiting() == 1 }, "waiter a not queued")
+	go func() {
+		if err := dl.Acquire(t.Context(), "https://example.com/b"); err == nil {
+			order <- "b"
+		}
+	}()
+	waitForCondition(t, func() bool { return dl.Waiting() == 2 }, "waiter b not queued")
+
+	dl.Release("https://example.com/slot")
+	select {
+	case got := <-order:
+		if got != "a" {
+			t.Fatalf("first woken = %q, want a (FIFO)", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("waiter a not woken")
+	}
+	if dl.Stats().Acquired < 2 {
+		t.Fatalf("Stats().Acquired = %d, want >=2", dl.Stats().Acquired)
+	}
+
+	dl.Release("https://example.com/a")
+	select {
+	case got := <-order:
+		if got != "b" {
+			t.Fatalf("second woken = %q, want b", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("waiter b not woken")
+	}
+	dl.Release("https://example.com/b")
+	if cur := dl.usedFor("example.com"); cur != 0 {
+		t.Fatalf("used = %d, want 0", cur)
+	}
+}
+
 func TestDomainLimiterCancelReleaseRace(t *testing.T) {
 	dl := NewDomainLimiter()
 	dl.Set("example.com", 1)
@@ -350,10 +393,8 @@ func TestDomainLimiterCancelReleaseRace(t *testing.T) {
 		}
 	}
 
-	dl.mu.Lock()
-	cur := dl.getCur("example.com").Load()
-	waiters := len(dl.waiters["example.com"])
-	dl.mu.Unlock()
+	cur := dl.usedFor("example.com")
+	waiters := dl.Waiting()
 	if cur != 0 {
 		t.Errorf("expected cur=0, got %d", cur)
 	}

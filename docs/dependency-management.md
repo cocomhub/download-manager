@@ -40,6 +40,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。
 - `pkg/tempclean`：进程级遗留临时目录清理入口（启动扫一次 + 周期）；只清理命中 sproxy
   已知前缀且超龄的项。
+- `pkg/waitq`：通用资源等待队列（FIFO/优先级老化/取消/无惊群/统计）；`DomainLimiter`
+  用其替换自写 waiter 队列（释放侧持共用锁 Release + Notify 避免丢唤醒）。
 - `pkg/downloader`：`RetryableError` / `RetryAfterOf` 用于 HTTP 429/5xx；重试循环优先遵循
   `Retry-After`（并经 `pkg/httpc.RetryAfter` 解析秒数/HTTP-date）；`ValidateURLHost` 用于
   `downloader.http.block_private_ips` 可选 SSRF 防护（预检 URL、重定向、最终响应地址）。
