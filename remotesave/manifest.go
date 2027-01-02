@@ -4,6 +4,7 @@
 package remotesave
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/model"
+	"github.com/cocomhub/download-manager/pkg/statefile"
 )
 
 // ManifestEntry 是远程保存的逐文件操作缓存（不是唯一事实源：mongo 中另有逐文件 sha256）。
@@ -36,7 +38,7 @@ type ManifestEntry struct {
 type Manifest struct {
 	mu      sync.Mutex
 	flushMu sync.Mutex
-	path    string
+	store   *statefile.Store
 	entries map[string]ManifestEntry
 	dirty   bool
 	gen     uint64
@@ -49,8 +51,8 @@ func LoadManifest(dir, taskID string) (*Manifest, error) {
 		return nil, err
 	}
 	p := filepath.Join(dir, safeManifestName(taskID)+".json")
-	m := &Manifest{path: p, entries: map[string]ManifestEntry{}}
-	raw, err := os.ReadFile(p)
+	m := &Manifest{store: statefile.New(p), entries: map[string]ManifestEntry{}}
+	raw, err := m.store.Read(context.Background())
 	if err != nil {
 		if os.IsNotExist(err) {
 			return m, nil
@@ -233,7 +235,6 @@ func (m *Manifest) Flush() error {
 	}
 	genAt := m.gen
 	raw, err := json.Marshal(m.entries)
-	p := m.path
 	m.mu.Unlock()
 	if err != nil {
 		m.mu.Lock()
@@ -241,25 +242,7 @@ func (m *Manifest) Flush() error {
 		m.mu.Unlock()
 		return err
 	}
-	dir := filepath.Dir(p)
-	tmp, err := os.CreateTemp(dir, ".remote-save-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(raw); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, p); err != nil {
+	if err := m.store.Write(context.Background(), raw); err != nil {
 		m.mu.Lock()
 		m.dirty = true
 		m.mu.Unlock()

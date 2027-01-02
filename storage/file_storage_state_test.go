@@ -17,11 +17,8 @@ func TestFileStorageUsesStateStoreForJSONPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFileStorage: %v", err)
 	}
-	if fs.stateStore == nil {
+	if fs.store == nil || !fs.store.Atomic() {
 		t.Fatal("expected sproxy state.LocalStateStore to be enabled for .json path")
-	}
-	if fs.stateKey != filepath.Base(filepath.Dir(path))+"/status" {
-		t.Fatalf("stateKey = %q", fs.stateKey)
 	}
 
 	obj := &model.DownloadObject{URL: "https://example.com/a.mp4", Status: model.StatusCompleted}
@@ -51,8 +48,8 @@ func TestFileStorageNonJSONPathFallsBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFileStorage: %v", err)
 	}
-	if fs.stateStore != nil {
-		t.Fatal("expected fallback writer for non-.json path")
+	if fs.store == nil || fs.store.Atomic() {
+		t.Fatal("expected atomic file fallback for non-.json path")
 	}
 	if err := fs.Update(&model.DownloadObject{URL: "https://example.com/b.mp4", Status: model.StatusPending}); err != nil {
 		t.Fatalf("Update: %v", err)

@@ -4,11 +4,14 @@
 package remotesave
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cocomhub/download-manager/pkg/statefile"
 )
 
 // deepStatePath 保存最近一次 deep reconcile 时间；进程重启后不会把 24h 计时清零。
@@ -16,7 +19,7 @@ func (s *Service) deepStatePath() string {
 	if s.opts.WorkDir == "" {
 		return ""
 	}
-	return filepath.Join(s.opts.WorkDir, "remote_save", "deep.state")
+	return filepath.Join(s.opts.WorkDir, "remote_save", "deep.json")
 }
 
 func (s *Service) loadLastDeep() time.Time {
@@ -24,9 +27,14 @@ func (s *Service) loadLastDeep() time.Time {
 	if p == "" {
 		return time.Time{}
 	}
-	raw, err := os.ReadFile(p)
+	raw, err := statefile.New(p).Read(context.Background())
 	if err != nil {
-		return time.Time{}
+		// 兼容旧 deep.state 文件（升级前落盘）。
+		legacy := filepath.Join(s.opts.WorkDir, "remote_save", "deep.state")
+		raw, err = os.ReadFile(legacy)
+		if err != nil {
+			return time.Time{}
+		}
 	}
 	sec, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
 	if err != nil || sec <= 0 {
@@ -40,12 +48,5 @@ func (s *Service) saveLastDeep(t time.Time) {
 	if p == "" {
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return
-	}
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strconv.FormatInt(t.Unix(), 10)), 0o644); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, p)
+	_ = statefile.New(p).Write(context.Background(), []byte(strconv.FormatInt(t.Unix(), 10)))
 }

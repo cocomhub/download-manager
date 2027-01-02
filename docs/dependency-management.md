@@ -37,7 +37,9 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
   （大小写归一由调用方显式处理）。
 - `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
-  避免自写 tmp+rename 遗漏 fsync/清理。
+  dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。
+- `pkg/tempclean`：进程级遗留临时目录清理入口（启动扫一次 + 周期）；只清理命中 sproxy
+  已知前缀且超龄的项。
 - `pkg/downloader`：`RetryableError` / `RetryAfterOf` 用于 HTTP 429/5xx；重试循环优先遵循
   `Retry-After`（并经 `pkg/httpc.RetryAfter` 解析秒数/HTTP-date）；`ValidateURLHost` 用于
   `downloader.http.block_private_ips` 可选 SSRF 防护（预检 URL、重定向、最终响应地址）。
