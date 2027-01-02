@@ -5,9 +5,9 @@ package task
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/cocomhub/download-manager/core"
+	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 )
 
 type simplePathStrategy struct {
@@ -31,7 +31,7 @@ func (s *simplePathStrategy) Resolve(baseDir string, taskID string, title string
 	default:
 		dir = s.baseDir
 	}
-	name := strings.ReplaceAll(title, "/", "_")
+	name := cloudfilename.Safe(title)
 	video := filepath.Join(dir, name+".mp4")
 	image := filepath.Join(dir, name+".jpg")
 	return video, image

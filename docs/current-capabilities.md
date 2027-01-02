@@ -49,8 +49,9 @@
   - `pkg/netutil`：共享池用 `DefaultTransport`；需要自定义字段的 transport（native
     StdlibTransport、scraper_get）以 `IsolatedTransport` 为基座继承 TLSHandshakeTimeout/
     HTTP2 默认调校，再显式覆盖连接池与代理语义
-  - `pkg/pipe`：可取消退避等待（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
-    sproxy_cloud 轮询、HTTP 下载重试；Stop 可中断长退避避免拖住退出）
+  - `pkg/pipe`：可取消退避等待/重试（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
+    sproxy_cloud 轮询、HTTP 下载重试；Stop 可中断长退避避免拖住退出）；小对象下载与
+    分页抓取使用 `pipe.Retry` 统一退避/取消/日志回调语义
   - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
     MD5 hex 大小写不敏感比较统一收口、sproxy_cloud 拉回本地前按任务 checksum 复算校验、
     remotesave MetaHash 与 pikget 文件 SHA-256 复用 `checksum.Reader`）
@@ -61,7 +62,7 @@
     `Content-Range` 起点/总长与响应 `ETag`，不一致回退全量重下，避免拼接损坏文件；
     响应 ETag 在写盘前先持久化，失败重试时从最新文件大小继续（不再从旧偏移重复追加）
   - `pkg/cloudfilename`：保存名推导/校验与服务端 `Safe` 规则同源（url_list、gopeed 回退、
-    sproxy cloud、pikget resolveDest）
+    sproxy cloud、pikget resolveDest、task/path_strategy 标题生成文件名（修复 `..`/`\` 路径穿越与 Windows 非法名））
   - `pkg/pathguard`：`/files/` 相对路径清洗与 `..`/绝对路径穿越拦截
   - `pkg/storage`：`ValidSegmentName` 用于 remotesave 卷名/远端目录/路径段校验（与 sproxy
     存储同口径，提前 fail-closed 避免到服务端才 400）

@@ -225,20 +225,22 @@ func (p *DefaultPager) processPage(ctx context.Context, hooks PageHooks, st *pag
 // scrapeWithRetry attempts to scrape a URL with up to maxRetries attempts.
 func scrapeWithRetry(ctx context.Context, hooks PageHooks, url string, maxRetries int, page int) (string, error) {
 	var html string
-	var err error
-	for attempt := range maxRetries {
+	err := pipe.Retry(ctx, pipe.Env{}, pipe.Policy{
+		Attempts: maxRetries,
+		Backoff:  func(attempt int) time.Duration { return time.Duration(1<<(attempt-1)) * time.Second },
+		OnRetry: func(attempt int, delay time.Duration, err error) {
+			slog.Warn("Pager: retry after scrape error", "page", page, logutil.LogKeyURL, url,
+				"attempt", attempt, "delay", delay, logutil.LogKeyError, err)
+		},
+	}, func(_ context.Context, _ int) error {
+		var err error
 		html, err = hooks.RunScraper(url)
-		if err == nil {
-			return html, nil
-		}
-		if attempt < maxRetries-1 {
-			slog.Warn("Pager: retry after scrape error", "page", page, logutil.LogKeyURL, url, "attempt", attempt+1, logutil.LogKeyError, err)
-			if !sleepCtx(ctx, time.Duration(1<<attempt)*time.Second) {
-				return "", ctx.Err()
-			}
-		}
+		return err
+	})
+	if err != nil {
+		return "", err
 	}
-	return html, err
+	return html, nil
 }
 
 // parseWithRetry attempts to parse the HTML with up to maxRetries attempts,
@@ -262,8 +264,4 @@ func parseWithRetry(ctx context.Context, hooks PageHooks, url, html string, maxR
 		}
 	}
 	return items, err
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) bool {
-	return pipe.Sleep(ctx, d) == nil
 }
