@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/cocomhub/download-manager/pkg/download"
+	"github.com/cocomhub/download-manager/pkg/statefile"
 	"github.com/cocomhub/sproxy/pkg/httpc"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
@@ -474,13 +475,8 @@ func (d *M3U8DEngine) parseM3U8(ctx context.Context, m3u8URL, localPath string, 
 
 	updatedContent := strings.Join(modifiedLines, "\n")
 
-	// 写临时文件，再原子替换原文件，避免 .bak 重命名失败
-	tmpPath := localPath + ".tmp"
-	if err := os.WriteFile(tmpPath, []byte(updatedContent), 0644); err != nil {
-		return nil, err
-	}
-	if err := os.Rename(tmpPath, localPath); err != nil {
-		os.Remove(tmpPath) // 清理残留的临时文件
+	// 写临时文件后原子替换（复用 statefile 的回退原子写：fsync + rename 重试）。
+	if err := statefile.New(localPath).Write(ctx, []byte(updatedContent)); err != nil {
 		return nil, err
 	}
 

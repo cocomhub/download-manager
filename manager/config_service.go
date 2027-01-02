@@ -5,6 +5,7 @@ package manager
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/cocomhub/download-manager/config"
+	"github.com/cocomhub/download-manager/pkg/statefile"
 )
 
 // ConfigService manages configuration persistence, backups, diffs, and metadata.
@@ -64,7 +66,7 @@ func (cs *ConfigService) writeConfigBackup() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
+	if err := statefile.New(path).Write(context.Background(), data); err != nil {
 		return "", err
 	}
 	return name, nil
@@ -254,7 +256,7 @@ func (cs *ConfigService) AddConfigTag(filename, tag string) error {
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(obj)
-	return os.WriteFile(meta, buf.Bytes(), 0644)
+	return statefile.New(meta).Write(context.Background(), buf.Bytes())
 }
 
 func (cs *ConfigService) AddConfigNote(filename, message, author string) error {
@@ -287,7 +289,7 @@ func (cs *ConfigService) AddConfigNote(filename, message, author string) error {
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(obj)
-	return os.WriteFile(meta, buf.Bytes(), 0644)
+	return statefile.New(meta).Write(context.Background(), buf.Bytes())
 }
 
 // --- Config file writing with comment preservation ---
@@ -408,7 +410,7 @@ func writeYAMLToFile(path string, root *yaml.Node) error {
 		return err
 	}
 	_ = enc.Close()
-	return os.WriteFile(path, buf.Bytes(), 0644)
+	return statefile.New(path).Write(context.Background(), buf.Bytes())
 }
 
 func mapGet(node *yaml.Node, key string) (*yaml.Node, *yaml.Node, int) {

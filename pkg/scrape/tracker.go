@@ -4,10 +4,13 @@
 package scrape
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/cocomhub/download-manager/pkg/statefile"
 )
 
 // Tracker persists the full-scan success marker and progress (for interrupted scans).
@@ -52,11 +55,7 @@ func (t *FileTracker) MarkFullSucceeded(taskID string) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	f, err := os.Create(t.succPath(taskID))
-	if err != nil {
-		return err
-	}
-	return f.Close()
+	return statefile.New(t.succPath(taskID)).Write(context.Background(), []byte{})
 }
 
 func (t *FileTracker) DeleteFullSuccess(taskID string) error {
@@ -93,7 +92,7 @@ func (t *FileTracker) SaveProgress(taskID string, info ProgressInfo) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(t.progressPath(taskID), data, 0644)
+	return statefile.New(t.progressPath(taskID)).Write(context.Background(), data)
 }
 
 func (t *FileTracker) ClearProgress(taskID string) error {

@@ -4,12 +4,14 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
 
+	"github.com/cocomhub/download-manager/pkg/statefile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -99,7 +101,7 @@ func Save(configFile string, cfg *Config) error {
 	if err != nil {
 		return fmt.Errorf("marshaling config: %w", err)
 	}
-	if err := os.WriteFile(configFile, data, 0644); err != nil {
+	if err := statefile.New(configFile).Write(context.Background(), data); err != nil {
 		return fmt.Errorf("writing config file: %w", err)
 	}
 	return nil
