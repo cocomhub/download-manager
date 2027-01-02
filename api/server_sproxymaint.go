@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/cocomhub/download-manager/pkg/sproxymaint"
+	"github.com/cocomhub/sproxy/pkg/errtext"
 	"github.com/gorilla/mux"
 )
 
@@ -59,7 +60,7 @@ func (s *Server) sproxyMaintService() (sproxyMaintService, error) {
 func (s *Server) sproxyMaintForRequest(w http.ResponseWriter) (sproxyMaintService, bool) {
 	svc, err := s.sproxyMaintService()
 	if err != nil {
-		writeJSONError(w, http.StatusServiceUnavailable, errCodeSproxyUnavailable, err.Error())
+		writeJSONError(w, http.StatusServiceUnavailable, errCodeSproxyUnavailable, errtext.StringOrUnknown(err))
 		return nil, false
 	}
 	return svc, true
@@ -67,10 +68,10 @@ func (s *Server) sproxyMaintForRequest(w http.ResponseWriter) (sproxyMaintServic
 
 func writeSproxyMaintCallError(w http.ResponseWriter, err error) {
 	if errors.Is(err, sproxymaint.ErrUnsupported) {
-		writeJSONError(w, http.StatusNotImplemented, errCodeSproxyUnsupported, err.Error())
+		writeJSONError(w, http.StatusNotImplemented, errCodeSproxyUnsupported, errtext.StringOrUnknown(err))
 		return
 	}
-	writeJSONError(w, http.StatusBadGateway, errCodeSproxyCallFailed, err.Error())
+	writeJSONError(w, http.StatusBadGateway, errCodeSproxyCallFailed, errtext.StringOrUnknown(err))
 }
 
 func decodeSproxyMaintJSON(w http.ResponseWriter, r *http.Request, dst any) error {

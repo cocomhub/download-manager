@@ -15,6 +15,7 @@ import (
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/manager"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/errtext"
 	"gopkg.in/yaml.v3"
 )
 
@@ -455,7 +456,7 @@ func (s *Server) rollbackConfig(w http.ResponseWriter, r *http.Request) {
 		Message: coalesce(req.AuditMessage, fmt.Sprintf("rollback to %s", req.Filename)),
 	}); err != nil {
 		if errors.Is(err, manager.ErrInvalidBackupRef) {
-			writeJSONError(w, http.StatusBadRequest, errCodeInvalidRequest, err.Error())
+			writeJSONError(w, http.StatusBadRequest, errCodeInvalidRequest, errtext.StringOrUnknown(err))
 			return
 		}
 		writeJSONError(w, http.StatusInternalServerError, "rollback_failed", fmt.Sprintf("Failed to rollback config: %v", err))

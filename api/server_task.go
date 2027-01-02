@@ -14,6 +14,8 @@ import (
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/manager"
+	"github.com/cocomhub/sproxy/pkg/errtext"
+	"github.com/cocomhub/sproxy/pkg/media"
 	"github.com/gorilla/mux"
 )
 
@@ -32,6 +34,7 @@ func (s *Server) getRuntime(w http.ResponseWriter, r *http.Request) {
 				"download":       true,
 				"scheduler":      true,
 				"cloud_download": s.mgr.FeaturesStatus().CloudDownload,
+				"media_ffprobe":  media.FFprobeAvailable(),
 			},
 			"download_root": s.mgr.GetDownloadRootDir(),
 			"log_level":     "",
@@ -44,6 +47,7 @@ func (s *Server) getRuntime(w http.ResponseWriter, r *http.Request) {
 			"download":       cfg.Runtime.Download.Enabled,
 			"scheduler":      cfg.Runtime.Scheduler.Enabled,
 			"cloud_download": s.mgr.FeaturesStatus().CloudDownload,
+			"media_ffprobe":  media.FFprobeAvailable(),
 		},
 		"download_root": s.mgr.GetDownloadRootDir(),
 		"log_level":     cfg.Runtime.LogLevel,
@@ -200,7 +204,7 @@ func (s *Server) cancelObjectsBatch(w http.ResponseWriter, r *http.Request) {
 	result := make(map[string]string)
 	for _, u := range req.URLs {
 		if err := s.mgr.CancelObject(id, u); err != nil {
-			result[u] = err.Error()
+			result[u] = errtext.StringOrUnknown(err)
 		} else {
 			result[u] = "ok"
 		}
@@ -220,7 +224,7 @@ func (s *Server) undoCancelObjectsBatch(w http.ResponseWriter, r *http.Request) 
 	result := make(map[string]string)
 	for _, u := range req.URLs {
 		if err := s.mgr.UndoCancelObject(id, u); err != nil {
-			result[u] = err.Error()
+			result[u] = errtext.StringOrUnknown(err)
 		} else {
 			result[u] = "ok"
 		}

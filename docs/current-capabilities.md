@@ -52,7 +52,8 @@
   - `pkg/pipe`：可取消退避等待（composite 重解退避、小对象重试、m3u8d 重试、分页重试、
     sproxy_cloud 轮询、HTTP 下载重试；Stop 可中断长退避避免拖住退出）
   - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
-    MD5 hex 大小写不敏感比较统一收口、sproxy_cloud 拉回本地前按任务 checksum 复算校验）
+    MD5 hex 大小写不敏感比较统一收口、sproxy_cloud 拉回本地前按任务 checksum 复算校验、
+    remotesave MetaHash 与 pikget 文件 SHA-256 复用 `checksum.Reader`）
   - `pkg/downloader`：`RetryableError`/`RetryAfterOf` 接入 429/5xx 重试等待（遵循
     `Retry-After` 并封顶 10 分钟）；`ValidateURLHost` 提供可选 SSRF 防护（`downloader.http.block_private_ips=true`
     时拒绝环回/私有/保留 IP 及重定向目标，默认 false）；URL 列表与 Gopeed 回退文件名也使用 `pkg/cloudfilename`
@@ -66,14 +67,18 @@
     存储同口径，提前 fail-closed 避免到服务端才 400）
   - `pkg/state`：`pkg/statefile` 封装任意 JSON 路径到 `LocalStateStore`（保持原路径/格式）；
     `storage.FileStorage`、`remotesave` manifest（`*.json`）与 `deep.json`、配置备份/活跃配置
-    保存（`.yaml` 回退原子写）、scrape tracker/m3u8 产物均使用原子落盘
-    （同目录 tmp + fsync + close + 有界 rename 重试）
+    保存（`.yaml` 回退原子写）、scrape tracker/m3u8 产物、代理决策缓存均使用原子落盘
+    （同目录 tmp + fsync + close + 有界 rename 重试）；代理缓存文件名同时清洗 host 的
+    `:`/`[]` 并拒绝 `.`/`..`（避免 Windows 非法文件名与路径穿越）
   - `pkg/tempclean`：进程启动立即清理 + 每小时清理 sproxy/baidupcs 遗留临时项（6h 超龄阈值；
     失败 best-effort 只记日志）
   - `pkg/media`：Gopeed 兜底视频目标选择用 `media.IsVideoName`（扩展名单一事实源，含
-    rmvb/wmv/flv/mts 等，避免与 sproxy 口径漂移）
+    rmvb/wmv/flv/mts 等，避免与 sproxy 口径漂移）；`/api/runtime` features 暴露
+    `media_ffprobe`（`media.FFprobeAvailable()`）供前端/脚本探测媒体能力
   - `pkg/waitq`：域名并发限流等待队列复用 waitq（FIFO/无惊群/取消/统计），
     `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
+  - `pkg/errtext`：API 错误响应/批量结果统一用 `errtext.StringOrUnknown(err)` 转文案
+    （nil 安全，避免空错误文本与 nil panic 语义分裂）
 
 ## 核心模块映射
 

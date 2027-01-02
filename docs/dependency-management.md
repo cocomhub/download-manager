@@ -34,13 +34,16 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/pipe`：退避/重试等待用 `pipe.Sleep(ctx, d)` 或 `pipe.Retry`，保证可被 ctx/Stop 取消；
   禁止用不可中断的 `time.Sleep` 做长退避。
 - `pkg/checksum`：SHA-256 摘要计算用 `checksum.Reader`，校验和比较用 `checksum.Equal`
-  （大小写归一由调用方显式处理）。
+  （大小写归一由调用方显式处理）；小对象哈希也优先复用 `checksum.Reader(bytes.NewReader(...))`。
+- `pkg/errtext`：错误转日志/API 文案用 `errtext.String(err)`（nil ⇒ 空串）或
+  `errtext.StringOrUnknown(err)`（nil ⇒ "unknown"，响应体/结果字段用）。
 - `pkg/cloudfilename` / `pkg/pathguard`：文件名与相对路径规则直接复用，保持与 sproxy 服务端同口径。
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。
 - `pkg/media`：视频扩展名判定（`IsVideoName` / `IsPlayableVideoName`）为全仓事实源，
-  不得在 dm 内另建扩展名白名单。
+  不得在 dm 内另建扩展名白名单；`FFprobeAvailable()` 可用于能力探测（`/api/runtime`
+  features.media_ffprobe）。
 - `pkg/tempclean`：进程级遗留临时目录清理入口（启动扫一次 + 周期）；只清理命中 sproxy
   已知前缀且超龄的项。
 - `pkg/waitq`：通用资源等待队列（FIFO/优先级老化/取消/无惊群/统计）；`DomainLimiter`

@@ -21,6 +21,7 @@ import (
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/download-manager/pkg/statefile"
 	"github.com/cocomhub/sproxy/pkg/httpc"
 )
 
@@ -125,7 +126,27 @@ func (s *StaticProxySelector) cachePathForDomain(domain string) string {
 		}
 		cacheBase = filepath.Join(cacheDir, "dm-proxy-cache")
 	}
-	return filepath.Join(cacheBase, domain)
+	return filepath.Join(cacheBase, sanitizeCacheDomain(domain))
+}
+
+// sanitizeCacheDomain 把域名/Host 转成跨平台安全文件名：
+// 保留字母数字、'.'、'-'、'_'，其它字符（如 host 的 ':'、IPv6 的 '[]'）
+// 替换为 '_'；拒绝 '.'/'..' 与空串，防止路径穿越与 Windows 非法文件名。
+func sanitizeCacheDomain(domain string) string {
+	safe := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			return r
+		case r == '.', r == '-', r == '_':
+			return r
+		default:
+			return '_'
+		}
+	}, domain)
+	if safe == "" || safe == "." || safe == ".." {
+		return "_"
+	}
+	return safe
 }
 
 // readCachedDecision 读取并验证缓存中的代理决策。
@@ -171,7 +192,7 @@ func (s *StaticProxySelector) writeCacheDecision(cachePath string, decision stri
 		slog.Warn("Failed to create cache directory for proxy decision", "path", cachePath, logutil.LogKeyError, err)
 		return
 	}
-	if err := os.WriteFile(cachePath, []byte(decision), 0644); err != nil {
+	if err := statefile.New(cachePath).Write(context.Background(), []byte(decision)); err != nil {
 		slog.Warn("Failed to write proxy decision cache", "path", cachePath, logutil.LogKeyError, err)
 	}
 }
