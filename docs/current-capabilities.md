@@ -49,7 +49,8 @@
   - `pkg/checksum`：SHA-256 流式摘要与常量时间比较（remotesave 上传/删除前校验、
     MD5 hex 大小写不敏感比较统一收口）
   - `pkg/downloader`：`RetryableError`/`RetryAfterOf` 接入 429/5xx 重试等待（遵循
-    `Retry-After` 并封顶 10 分钟）；URL 列表与 Gopeed 回退文件名也使用 `pkg/cloudfilename`
+    `Retry-After` 并封顶 10 分钟）；`ValidateURLHost` 提供可选 SSRF 防护（`downloader.http.block_private_ips=true`
+    时拒绝环回/私有/保留 IP 及重定向目标，默认 false）；URL 列表与 Gopeed 回退文件名也使用 `pkg/cloudfilename`
   - 下载续传完整性：带 `If-Range`（不再对 partial 发 `If-None-Match`），校验 206
     `Content-Range` 起点/总长与响应 `ETag`，不一致回退全量重下，避免拼接损坏文件；
     响应 ETag 在写盘前先持久化，失败重试时从最新文件大小继续（不再从旧偏移重复追加）

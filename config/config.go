@@ -96,6 +96,9 @@ type DcHTTP struct {
 	DefaultUserAgent                string   `yaml:"default_user_agent" json:"default_user_agent"`
 	DisableInjectBrowserLikeHeaders bool     `yaml:"disable_inject_browser_like_headers" json:"disable_inject_browser_like_headers"`
 	Md5SkipPatterns                 []string `yaml:"md5_skip_patterns" json:"md5_skip_patterns"` // 跳过 MD5 校验的 URL 正则白名单（源站 Content-MD5 错误时）
+	// BlockPrivateIPs 为 true 时 native HTTP 下载拒绝环回/私有/保留 IP（含重定向目标），
+	// 复用 sproxy pkg/downloader.ValidateURLHost 做 SSRF 防护；默认 false 保持本地/内网可用。
+	BlockPrivateIPs bool `yaml:"block_private_ips,omitempty" json:"block_private_ips,omitempty"`
 }
 
 type DcProxy struct {
@@ -488,7 +491,7 @@ func isHTTPConfigured(h DcHTTP) bool {
 	return h.TimeoutSeconds != 0 || h.IdleConnTimeoutSeconds != 0 ||
 		h.MaxIdleConns != 0 || h.MaxIdleConnsPerHost != 0 ||
 		h.DefaultUserAgent != "" || h.DisableInjectBrowserLikeHeaders ||
-		len(h.Md5SkipPatterns) > 0
+		h.BlockPrivateIPs || len(h.Md5SkipPatterns) > 0
 }
 
 func isProxyConfigured(p DcProxy) bool {
