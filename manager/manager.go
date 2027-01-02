@@ -871,27 +871,50 @@ func (m *Manager) UpdateConfig(newCfg *config.Config, audit *AuditInfo) error {
 	return nil
 }
 
-// writeBackupAndAudit writes a config backup and records audit annotations (note, tag).
-func (m *Manager) writeBackupAndAudit(audit *AuditInfo) {
+// writeBackupAndAudit writes a config backup and records audit annotations (note, tag)
+// plus the sproxy pkg/audit journal entry.
+func (m *Manager) writeBackupAndAudit(auditInfo *AuditInfo) {
 	name, err := m.configSvc.writeConfigBackup()
 	if err != nil {
 		slog.Warn("Failed to write config backup", logutil.LogKeyError, err)
 		return
 	}
-	if audit == nil {
-		return
-	}
-	msg := audit.Message
-	if msg == "" {
-		msg = "config update"
-	}
-	if err := m.configSvc.AddConfigNote(name, msg, audit.Author); err != nil {
-		slog.Warn("Failed to add config note", logutil.LogKeyError, err, "filename", name, "message", msg)
-	}
-	if audit.Source != "" {
-		if err := m.configSvc.AddConfigTag(name, audit.Source); err != nil {
-			slog.Warn("Failed to add config tag", logutil.LogKeyError, err, "filename", name, "tag", audit.Source)
+	msg := "config update"
+	action := "config.update"
+	author := "system"
+	source := ""
+	if auditInfo != nil {
+		if auditInfo.Message != "" {
+			msg = auditInfo.Message
 		}
+		if auditInfo.Action != "" {
+			action = auditInfo.Action
+		}
+		if auditInfo.Author != "" {
+			author = auditInfo.Author
+		}
+		source = auditInfo.Source
+		if err := m.configSvc.AddConfigNote(name, msg, auditInfo.Author); err != nil {
+			slog.Warn("Failed to add config note", logutil.LogKeyError, err, "filename", name, "message", msg)
+		}
+		if auditInfo.Source != "" {
+			if err := m.configSvc.AddConfigTag(name, auditInfo.Source); err != nil {
+				slog.Warn("Failed to add config tag", logutil.LogKeyError, err, "filename", name, "tag", auditInfo.Source)
+			}
+		}
+	}
+	meta := map[string]any{"backup": name}
+	if source != "" {
+		meta["source"] = source
+	}
+	if err := appendConfigAudit(configAuditDir(), configAuditEntry{
+		Action: action,
+		Actor:  author,
+		Object: name,
+		Detail: msg,
+		Meta:   meta,
+	}); err != nil {
+		slog.Warn("Failed to append config audit", logutil.LogKeyError, err)
 	}
 }
 

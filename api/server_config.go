@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/cocomhub/download-manager/config"
@@ -441,6 +442,23 @@ func (s *Server) updateLogConfig(w http.ResponseWriter, r *http.Request) {
 func (s *Server) listConfigHistory(w http.ResponseWriter, r *http.Request) {
 	h, _ := s.mgr.ListConfigBackups()
 	json.NewEncoder(w).Encode(h)
+}
+
+// listConfigAudit returns configuration change audit entries from the sproxy audit journal.
+func (s *Server) listConfigAudit(w http.ResponseWriter, r *http.Request) {
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	entries, err := s.mgr.ListConfigAudit(r.URL.Query().Get("action"), limit)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "config_audit_failed", errtext.StringOrUnknown(err))
+		return
+	}
+	w.Header().Set(hdrContentType, "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"entries": entries})
 }
 
 // rollbackConfig rolls back the configuration to a previous backup.

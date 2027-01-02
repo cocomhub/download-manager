@@ -150,6 +150,7 @@ func (s *Server) Router() *mux.Router {
 	r.HandleFunc("/api/config/log", s.getLogConfig).Methods("GET")
 	r.HandleFunc("/api/config/log", s.updateLogConfig).Methods("POST")
 	r.HandleFunc("/api/config/history", s.listConfigHistory).Methods("GET")
+	r.HandleFunc("/api/config/audit", s.listConfigAudit).Methods("GET")
 	r.HandleFunc("/api/config/rollback", s.rollbackConfig).Methods("POST")
 	r.HandleFunc("/api/config/diff", s.diffConfig).Methods("GET")
 	r.HandleFunc("/api/config/tag", s.addConfigTag).Methods("POST")
