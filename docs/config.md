@@ -64,6 +64,11 @@ auth:
 | `progress` | 进度回调：`min_percent_step` / `max_interval_seconds` |
 | `ffmpeg` | `path` / `extra_args` / `move_if_exists` / `external_hls_log` |
 
+- native HTTP 连接池：`http.idle_conn_timeout_seconds` / `http.max_idle_conns` /
+  `http.max_idle_conns_per_host` 实际应用到 `StdlibTransport`。
+- `http.timeout_seconds`（默认 600）作为**响应体读取空闲超时**：连续该时长无任何数据则关闭
+  body 并让下载重试，避免连接半途卡死长期占用下载 worker；`0` 会被默认值补齐。
+
 ## sproxy
 
 sproxy 的**唯一账号/连接配置**（`remote_save`、`sproxy_cloud`、播放链接共用）。任务级

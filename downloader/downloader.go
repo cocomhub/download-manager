@@ -5,6 +5,7 @@ package downloader
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/download-manager/core"
@@ -53,6 +54,13 @@ func newDownloaderFromConfig(cfg config.Downloader) *DownloaderAdapter {
 	// 创建 StdlibTransport（带配置的超时和连接池参数）
 	tr := download.NewStdlibTransport()
 	tr.SetBlockPrivateIPs(cfg.HTTP.BlockPrivateIPs)
+	tr.SetHTTPOptions(download.HTTPOptions{
+		IdleConnTimeout:     time.Duration(cfg.HTTP.IdleConnTimeoutSeconds) * time.Second,
+		MaxIdleConns:        cfg.HTTP.MaxIdleConns,
+		MaxIdleConnsPerHost: cfg.HTTP.MaxIdleConnsPerHost,
+		// timeout_seconds 语义：响应体读取空闲超时（防连接半途卡死长期占用 worker）。
+		IdleBodyTimeout: time.Duration(cfg.HTTP.TimeoutSeconds) * time.Second,
+	})
 	if len(cfg.DomainLimits) > 0 {
 		tr.SetDomainLimits(cfg.DomainLimits)
 	}
