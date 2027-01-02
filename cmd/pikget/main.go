@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 	"github.com/cocomhub/sproxy/pkg/downloader"
 	"github.com/cocomhub/sproxy/pkg/integrity"
 	"github.com/cocomhub/sproxy/pkg/units/sizex"
@@ -346,7 +347,7 @@ func runHybrid(ctx context.Context, url string, fl cliFlags, stdout, stderr io.W
 // resolveDest 把 -o 参数解析为最终文件路径：
 // -o 是目录 → <dir>/<url 文件名>；-o 是文件 → 原样；空 → ./<url 文件名>。
 func resolveDest(url, output string) (string, error) {
-	name := filepath.Base(url)
+	name := cloudfilename.DefaultFromURL(url)
 	if name == "" || name == "/" || name == "." {
 		name = "download.bin"
 	}
