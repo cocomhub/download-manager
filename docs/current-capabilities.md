@@ -92,6 +92,7 @@
     事件 Meta 附备份文件 `sha256`（`checksum.Reader` 计算）
   - `pkg/units/sizex`：pikget 进度/汇总的字节展示复用 `sizex.FormatHuman`（单位映射为 KB/MB/GB
     保持既有文案）；分块大小展示复用 `sizex.ByteSize.String`；配置/CLI 解析复用 `ParseSize`
+  - pikget 直链下载新增 `--limit-rate`（`downloader.http.limit_rate`）复用 `ParseBandwidthLimit` + StdlibTransport.SetBandwidthLimit
   - `pkg/downloader` 媒体探测：新增 `pikget probe [--timeout N] <本地文件|URL>`，调用
     `downloader.NewFFProbe("").Probe` 并用 `downloader.ResolutionLabel` 输出 分辨率（如 1920x1080 (1080p)）；
     用 `media.IsPlayableVideoName` 标注「浏览器可原生播放」；`--keyframes` 对本地 MP4 复用

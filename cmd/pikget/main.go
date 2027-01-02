@@ -51,6 +51,7 @@ type cliFlags struct {
 	force      bool // --force：覆盖已存在文件（跳过 GCID 一致性检查）
 	verbose    bool
 	logFile    string // --log-file：hybrid 日志写文件（默认丢弃）
+	limitRate  string // --limit-rate：直链下载带宽上限（空=不限速）
 	userAgent  string
 	proxyURL   string
 	headers    []string
@@ -101,6 +102,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		autoDelete    = fs.Bool("disable-auto-remove", false, "保留 PikPak 转存副本（默认结束自动永久删除）")
 		resetMismatch = fs.Bool("reset-on-gcid-mismatch", false, "GCID 失配时清理续传状态并从零重下一次（默认 false=保持既有语义）")
 		secretsDir    = fs.String("pikpak-secrets-dir", "", "PikPak 账号凭据目录（非空启用多账号）")
+		limitRate     = fs.String("limit-rate", "", "直链下载带宽上限（ByteSize/s，如 5MiB/s；空=不限速）")
 		logFile       = fs.String("log-file", "", "hybrid 日志写文件（默认丢弃，不打断进度条）")
 		showVer       = fs.Bool("version", false, "显示版本")
 	)
@@ -152,6 +154,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		resetMismatch: *resetMismatch,
 		secretsDir:    *secretsDir,
 		logFile:       *logFile,
+		limitRate:     or(*limitRate, cfg.Downloader.HTTP.LimitRate),
 		journal:       !*noJournal && !cfg.Downloader.Pikpak.DisableProgressJournal,
 	}
 	if len(cfg.Downloader.HTTP.Headers) > 0 {
@@ -225,10 +228,11 @@ func runDirect(ctx context.Context, url string, fl cliFlags, stdout, stderr io.W
 	pr.addWorker("main", 0, 0, filepath.Base(dest)) // total 未知，首次回调填充
 	// 直链进度：pkg/download 回调的 dl 含续传 base（ProgressReader downloaded 初值 = offset）
 	opts := httpOpts{
-		userAgent: fl.userAgent,
-		proxyURL:  fl.proxyURL,
-		headers:   parseHeaders(fl.headers),
-		maxRetry:  fl.retry,
+		userAgent:      fl.userAgent,
+		proxyURL:       fl.proxyURL,
+		headers:        parseHeaders(fl.headers),
+		maxRetry:       fl.retry,
+		bandwidthLimit: fl.limitRate,
 	}
 	err = downloadDirect(ctx, url, dest, opts, func(p float64, dl, total int64) {
 		pr.set("main", dl, total)
