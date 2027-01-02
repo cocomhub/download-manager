@@ -20,7 +20,7 @@ func TestFilesHandler_RootOpenAllowsInRootSymlink(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "sub", "ok.txt"), []byte("ok"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(root, "sub"), filepath.Join(root, "link")); err != nil {
+	if err := os.Symlink("sub", filepath.Join(root, "link")); err != nil {
 		t.Skip("symlink unsupported（Windows 无权限）")
 	}
 	s := &Server{mgr: newTestManagerWithRoot(t, root)}
