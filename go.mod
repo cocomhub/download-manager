@@ -6,7 +6,6 @@ require (
 	github.com/cavaliergopher/grab/v3 v3.0.1
 	github.com/cocomhub/sproxy v0.32.1-0.20270101174439-fb1e5a9a8588
 	github.com/cocomhub/sproxy/pkg/volume/ext/pikpak v0.26.1-0.20261125203302-288ee5def9cc
-	github.com/gofrs/flock v0.13.1
 	github.com/gorilla/mux v1.8.1
 	github.com/spf13/cast v1.10.0
 	github.com/testcontainers/testcontainers-go/modules/mongodb v0.43.0

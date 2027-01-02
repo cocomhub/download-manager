@@ -73,6 +73,7 @@
     保存（`.yaml` 回退原子写）、scrape tracker/m3u8 产物、代理决策缓存均使用原子落盘
     （同目录 tmp + fsync + close + 有界 rename 重试）；代理缓存文件名同时清洗 host 的
     `:`/`[]` 并拒绝 `.`/`..`（避免 Windows 非法文件名与路径穿越）
+  - `pkg/leader`：单实例锁复用 `leader.AcquireFileLockNonBlocking`（Unix flock / Windows LockFileEx；自动建锁目录 0700、锁文件 0600；`ErrFileLockBusy` 区分已占用与其它失败），替代 gofrs/flock
   - `pkg/tempclean`：进程启动立即清理 + 每小时清理 sproxy/baidupcs 遗留临时项（6h 超龄阈值；
     失败 best-effort 只记日志）
   - `pkg/media`：Gopeed 兜底视频目标选择用 `media.IsVideoName`（扩展名单一事实源，含

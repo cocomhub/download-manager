@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -23,8 +24,8 @@ import (
 	"github.com/cocomhub/download-manager/storage"
 	_ "github.com/cocomhub/download-manager/task/urllist"
 	_ "github.com/cocomhub/download-manager/task/urllist/ui"
+	"github.com/cocomhub/sproxy/pkg/leader"
 	"github.com/cocomhub/sproxy/pkg/tempclean"
-	"github.com/gofrs/flock"
 )
 
 var (
@@ -129,8 +130,8 @@ func loadConfig(res parseResult) *config.Config {
 }
 
 // acquireLock resolves the lock file path and acquires a single-instance file lock.
-// It terminates the process on failure.
-func acquireLock(cfg *config.Config) *flock.Flock {
+// 已占用返回包装 leader.ErrFileLockBusy 的错误，其它错误为锁文件/权限问题。
+func acquireLock(cfg *config.Config) (*leader.FileLock, error) {
 	lockFile := cfg.Server.LockFile
 	if cfg.Runtime.Mode == config.RunModeUI {
 		lockFile = cfg.Server.UIOnlyLockFile
@@ -138,18 +139,7 @@ func acquireLock(cfg *config.Config) *flock.Flock {
 	if lockFile == "" {
 		lockFile = "download-manager.lock" // Default
 	}
-
-	fl := flock.New(lockFile)
-	locked, err := fl.TryLock()
-	if err != nil {
-		slog.Error("Failed to acquire lock", "lock", lockFile, logutil.LogKeyError, err)
-		os.Exit(1)
-	}
-	if !locked {
-		slog.Error("Another instance is running", "lock", lockFile)
-		os.Exit(1)
-	}
-	return fl
+	return leader.AcquireFileLockNonBlocking(lockFile)
 }
 
 // resolveHTTPPort returns the HTTP port based on the runtime mode, defaulting to 8080.
@@ -194,12 +184,19 @@ func main() {
 	defer stopTempClean()
 
 	// Ensure single instance with file lock
-	fl := acquireLock(cfg)
-	defer func() {
-		if err := fl.Unlock(); err != nil {
-			slog.Warn("unlock failed", "lock", fl.Path(), logutil.LogKeyError, err)
+	fl, lockErr := acquireLock(cfg)
+	if lockErr != nil {
+		if errors.Is(lockErr, leader.ErrFileLockBusy) {
+			slog.Error("Another instance is running", "lock", cfg.Server.LockFile, logutil.LogKeyError, lockErr)
+		} else {
+			slog.Error("Failed to acquire lock", "lock", cfg.Server.LockFile, logutil.LogKeyError, lockErr)
 		}
-		_ = fl.Close()
+		os.Exit(1)
+	}
+	defer func() {
+		if err := fl.Release(); err != nil {
+			slog.Warn("release lock failed", "lock", fl.Path(), logutil.LogKeyError, err)
+		}
 	}()
 
 	mgr := manager.NewManager(cfg)
