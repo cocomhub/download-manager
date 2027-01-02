@@ -62,10 +62,13 @@
   - `pkg/storage`：`ValidSegmentName` 用于 remotesave 卷名/远端目录/路径段校验（与 sproxy
     存储同口径，提前 fail-closed 避免到服务端才 400）
   - `pkg/state`：`pkg/statefile` 封装任意 JSON 路径到 `LocalStateStore`（保持原路径/格式）；
-    `storage.FileStorage`、`remotesave` manifest（`*.json`）与 `deep.json` 均使用原子落盘
+    `storage.FileStorage`、`remotesave` manifest（`*.json`）与 `deep.json`、配置备份/活跃配置
+    保存（`.yaml` 回退原子写）、scrape tracker/m3u8 产物均使用原子落盘
     （同目录 tmp + fsync + close + 有界 rename 重试）
   - `pkg/tempclean`：进程启动立即清理 + 每小时清理 sproxy/baidupcs 遗留临时项（6h 超龄阈值；
     失败 best-effort 只记日志）
+  - `pkg/media`：Gopeed 兜底视频目标选择用 `media.IsVideoName`（扩展名单一事实源，含
+    rmvb/wmv/flv/mts 等，避免与 sproxy 口径漂移）
   - `pkg/waitq`：域名并发限流等待队列复用 waitq（FIFO/无惊群/取消/统计），
     `DomainLimiter` 暴露 `Waiting()` / `Stats()` 可观测性
 

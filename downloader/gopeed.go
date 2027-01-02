@@ -25,6 +25,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/logutil"
 	"github.com/cocomhub/sproxy/pkg/cloudfilename"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/media"
 )
 
 // GopeedDownloader 通过 Gopeed REST API 下发下载任务（磁力/直链）并轮询完成，
@@ -681,11 +682,10 @@ func (d *GopeedDownloader) pickPikPakTarget(files []pikpakFile, rawURL string) *
 			}
 		}
 	}
-	// 兜底：优先取最大的视频文件（mp4/mkv/ts/m4v/webm/avi，全长视频通常最大且为主片）。
+	// 兜底：优先取最大的视频文件（sproxy pkg/media 扩展名事实源，含 rmvb/wmv/mts 等容器）。
 	var best *pikpakFile
 	for i := range files {
-		name := strings.ToLower(files[i].Name)
-		if !hasVideoExt(name) {
+		if !media.IsVideoName(files[i].Name) {
 			continue
 		}
 		if best == nil || files[i].Size > best.Size {
@@ -701,16 +701,6 @@ func (d *GopeedDownloader) pickPikPakTarget(files []pikpakFile, rawURL string) *
 		return &files[0]
 	}
 	return nil
-}
-
-// hasVideoExt 判断文件名是否带常见视频容器扩展名（全长视频）。
-func hasVideoExt(name string) bool {
-	for _, ext := range []string{".mp4", ".mkv", ".ts", ".m4v", ".webm", ".avi", ".mov", ".flv", ".wmv", ".m2ts"} {
-		if strings.HasSuffix(name, ext) {
-			return true
-		}
-	}
-	return false
 }
 
 // downloadHTTP 用 Gopeed 下载 http(s) 直链（普通任务路径，含 moveResult）。

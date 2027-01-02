@@ -39,6 +39,8 @@ download-manager 可把 sproxy 已抽好的公共 `pkg/` 当作基础库直接�
 - `pkg/storage`：`ValidSegmentName` 可用作卷名/远端路径段的本地预检，与服务端规则同源。
 - `pkg/state`：需要原子持久化的 JSON 状态文件可复用 `LocalStateStore`（tmp+fsync+rename 重试），
   dm 统一经 `pkg/statefile` 封装（自动映射原路径，非 `.json` 路径回退同类原子写）。
+- `pkg/media`：视频扩展名判定（`IsVideoName` / `IsPlayableVideoName`）为全仓事实源，
+  不得在 dm 内另建扩展名白名单。
 - `pkg/tempclean`：进程级遗留临时目录清理入口（启动扫一次 + 周期）；只清理命中 sproxy
   已知前缀且超龄的项。
 - `pkg/waitq`：通用资源等待队列（FIFO/优先级老化/取消/无惊群/统计）；`DomainLimiter`
