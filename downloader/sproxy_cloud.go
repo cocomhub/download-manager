@@ -1111,19 +1111,27 @@ func (d *SproxyCloudDownloader) submitWithOpts(ctx context.Context, shareURL, sa
 	return out.ID, nil
 }
 
+// errSubmitUnauthorized 仅用于 pipe.Retry 内部触发 401 轮换后的有限重试（不对外暴露）。
+var errSubmitUnauthorized = errors.New("submit unauthorized")
+
 // submitSig 用 SproxySig 客户端提交（RequestRaw 带签名 + 透传自定义 headers）。
 // TransferVolume 非空 → 请求体带 transfer（master 新三行为：转存到卷）。
 // 401（签名失效）触发轮换后**有限次重试**（评审 P1-1：无界递归 → DoS）；
 // 重试次数耗尽后返回显式错误（不静默降级）。
 func (d *SproxyCloudDownloader) submitSig(ctx context.Context, shareURL, savePath string, opts submitOpts, headers map[string]string, obj *model.DownloadObject) (string, error) {
 	const maxSubmitRetry = 2
-	for attempt := 0; attempt <= maxSubmitRetry; attempt++ {
+	const submitAttempts = maxSubmitRetry + 1
+	var outID string
+	err := pipe.Retry(ctx, pipe.Env{}, pipe.Policy{
+		Attempts:  submitAttempts,
+		Retryable: func(err error) bool { return errors.Is(err, errSubmitUnauthorized) },
+	}, func(ctx context.Context, attempt int) error {
 		body := map[string]any{"url": shareURL}
 		d.applyProducePolicy(body) // save / download_local 显式声明
 		if savePath != "" {
 			name := baseName(savePath)
 			if err := validateSaveName(name); err != nil {
-				return "", err
+				return err
 			}
 			body["filename"] = name
 		}
@@ -1144,31 +1152,35 @@ func (d *SproxyCloudDownloader) submitSig(ctx context.Context, shareURL, savePat
 		}
 		resp, err := d.sig.RequestRaw(ctx, http.MethodPost, cloudDownloadPath, strings.NewReader(string(b)), hdr)
 		if err != nil {
-			return "", err
+			return err
 		}
 		respBody, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			// 仅 401 触发轮换重试（有限次）；其它错误直接返回
-			if resp.StatusCode == http.StatusUnauthorized && attempt < maxSubmitRetry {
+			if resp.StatusCode == http.StatusUnauthorized && attempt < submitAttempts {
 				if rerr := d.rotateOnce(); rerr == nil {
-					continue // 换新 SK 后重试
+					return errSubmitUnauthorized // 换新 SK 后重试
 				}
 			}
-			return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(respBody), 200))
+			return fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(respBody), 200))
 		}
 		var out struct {
 			ID string `json:"id"`
 		}
 		if err := json.Unmarshal(respBody, &out); err != nil {
-			return "", fmt.Errorf("decode submit response: %w", err)
+			return fmt.Errorf("decode submit response: %w", err)
 		}
 		if out.ID == "" {
-			return "", fmt.Errorf("submit response missing task id")
+			return fmt.Errorf("submit response missing task id")
 		}
-		return out.ID, nil
+		outID = out.ID
+		return nil
+	})
+	if err != nil {
+		return "", err
 	}
-	return "", fmt.Errorf("submit failed after %d attempts", maxSubmitRetry+1)
+	return outID, nil
 }
 
 // sleepCtx 等待 d 时长或 ctx 结束；返回 false 表示 ctx 已取消（调用方应停止轮询）。
