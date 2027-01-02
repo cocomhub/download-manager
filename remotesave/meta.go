@@ -4,14 +4,14 @@
 package remotesave
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/cocomhub/download-manager/core"
 	"github.com/cocomhub/download-manager/model"
+	"github.com/cocomhub/sproxy/pkg/checksum"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -87,8 +87,7 @@ func MetaHash(meta map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:]), nil
+	return checksum.Reader(bytes.NewReader(b))
 }
 
 func firstNonEmpty(vals ...string) string {

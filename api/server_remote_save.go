@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/cocomhub/download-manager/remotesave"
+	"github.com/cocomhub/sproxy/pkg/errtext"
 	"github.com/gorilla/mux"
 )
 
@@ -33,7 +34,7 @@ func (s *Server) triggerRemoteSave(w http.ResponseWriter, r *http.Request) {
 		err = s.mgr.TriggerRemoteSave(taskID, req.Force)
 	}
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "remote_save_trigger_failed", err.Error())
+		writeJSONError(w, http.StatusBadRequest, "remote_save_trigger_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
@@ -46,7 +47,7 @@ func (s *Server) getRemoteSaveStatus(w http.ResponseWriter, r *http.Request) {
 	taskID := mux.Vars(r)["id"]
 	out, err := s.mgr.RemoteSaveStatus(taskID)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
@@ -58,7 +59,7 @@ func (s *Server) getRemoteSaveMetrics(w http.ResponseWriter, r *http.Request) {
 	taskID := mux.Vars(r)["id"]
 	out, err := s.mgr.RemoteSaveMetrics(taskID)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_metrics_failed", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_metrics_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
@@ -70,7 +71,7 @@ func (s *Server) getRemoteSaveConflicts(w http.ResponseWriter, r *http.Request) 
 	taskID := mux.Vars(r)["id"]
 	out, err := s.mgr.RemoteSaveConflicts(taskID)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", errtext.StringOrUnknown(err))
 		return
 	}
 	total := len(out)
@@ -86,7 +87,7 @@ func (s *Server) getRemoteSaveObjects(w http.ResponseWriter, r *http.Request) {
 	taskID := mux.Vars(r)["id"]
 	out, err := s.mgr.RemoteSaveObjects(taskID)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_not_found", errtext.StringOrUnknown(err))
 		return
 	}
 	total := len(out)
@@ -102,7 +103,7 @@ func (s *Server) getRemoteSaveMigration(w http.ResponseWriter, r *http.Request) 
 	taskID := mux.Vars(r)["id"]
 	out, err := s.mgr.RemoteSaveMigrationReport(taskID)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_migration_failed", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_migration_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	total := len(out)
@@ -127,7 +128,7 @@ func (s *Server) applyRemoteSaveMigration(w http.ResponseWriter, r *http.Request
 	}
 	out, err := s.mgr.ApplyRemoteSaveMigration(r.Context(), taskID, limit)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "remote_save_migration_failed", err.Error())
+		writeJSONError(w, http.StatusBadRequest, "remote_save_migration_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	succeeded := 0
@@ -178,7 +179,7 @@ func (s *Server) getRemoteSaveMigrationAudit(w http.ResponseWriter, r *http.Requ
 	}
 	out, err := s.mgr.RemoteSaveMigrationAudit(taskID, limit)
 	if err != nil {
-		writeJSONError(w, http.StatusNotFound, "remote_save_migration_audit_failed", err.Error())
+		writeJSONError(w, http.StatusNotFound, "remote_save_migration_audit_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
@@ -202,7 +203,7 @@ func (s *Server) resolveRemoteSaveConflict(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := s.mgr.ResolveRemoteSaveConflict(r.Context(), taskID, req.ObjectURL, req.Path, req.Action); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "remote_save_resolve_failed", err.Error())
+		writeJSONError(w, http.StatusBadRequest, "remote_save_resolve_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
@@ -226,7 +227,7 @@ func (s *Server) resolveRemoteSaveConflicts(w http.ResponseWriter, r *http.Reque
 	}
 	results, err := s.mgr.ResolveRemoteSaveConflicts(r.Context(), taskID, req.Action, req.Items)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "remote_save_resolve_failed", err.Error())
+		writeJSONError(w, http.StatusBadRequest, "remote_save_resolve_failed", errtext.StringOrUnknown(err))
 		return
 	}
 	succeeded := 0
@@ -251,7 +252,7 @@ func (s *Server) getRemotePlayURL(w http.ResponseWriter, r *http.Request) {
 	}
 	play, exp, err := s.mgr.PlayRemoteURL(taskID, objectURL)
 	if err != nil {
-		writeJSONError(w, http.StatusConflict, "remote_play_unavailable", err.Error())
+		writeJSONError(w, http.StatusConflict, "remote_play_unavailable", errtext.StringOrUnknown(err))
 		return
 	}
 	w.Header().Set(hdrContentType, "application/json")
