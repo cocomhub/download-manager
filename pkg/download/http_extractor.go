@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +21,7 @@ import (
 	"github.com/cocomhub/download-manager/pkg/logutil"
 	sproxydownloader "github.com/cocomhub/sproxy/pkg/downloader"
 	"github.com/cocomhub/sproxy/pkg/httpc"
+	"github.com/cocomhub/sproxy/pkg/matchrule"
 	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
@@ -82,9 +82,9 @@ type HTTPExtractor struct {
 	responseChecks []ResponseCheck
 	// RedactSensitiveHeaders 控制是否在日志中对敏感头脱敏。默认 true。
 	redactSensitiveHeaders bool
-	// md5SkipPatterns 是跳过 MD5 校验的 URL 正则白名单。
+	// md5SkipRules 是跳过 MD5 校验的 URL 规则（sproxy pkg/matchrule 预编译）。
 	// 用于源站返回错误 Content-MD5/ETag（与内容不符，如 fourhoi）时避免无限重试。
-	md5SkipPatterns []*regexp.Regexp
+	md5SkipRules *matchrule.Compiled
 	// verifyMD5 记录某 URL 最近一次下载内容的 MD5（url → hex）。
 	// 仅用于「无法比较 MD5」（ETag 缺失/非 MD5 形态）场景的两致对接：
 	// 连续两次下载内容一致即接受（参考 m3u8d verifyPicked 语义）。
@@ -118,14 +118,25 @@ func (e *HTTPExtractor) SetBrowserHeaders(v bool) {
 // 任一 pattern 匹配请求 URL 时，checkFileMD5 直接跳过（接受文件，不重试）。
 // 用于源站 Content-MD5/ETag 错误（如 CDN 图床 multipart 上传 ETag ≠ 文件 MD5）。
 func (e *HTTPExtractor) SetMd5SkipPatterns(patterns []string) {
-	var compiled []*regexp.Regexp
+	rules := make([]matchrule.Rule, 0, len(patterns))
 	for _, p := range patterns {
-		if re, err := regexp.Compile(p); err == nil {
-			compiled = append(compiled, re)
+		rules = append(rules, matchrule.Rule{Match: p})
+	}
+	compiled, err := matchrule.Compile(rules)
+	if err != nil {
+		// 单条非法不拖死全部：逐条校验保留合法 pattern，并告警非法项。
+		valid := make([]matchrule.Rule, 0, len(rules))
+		for _, r := range rules {
+			if _, cerr := matchrule.Compile([]matchrule.Rule{r}); cerr != nil {
+				slog.Warn("Invalid MD5 skip pattern ignored", "pattern", r.Match, logutil.LogKeyError, cerr)
+				continue
+			}
+			valid = append(valid, r)
 		}
+		compiled, _ = matchrule.Compile(valid)
 	}
 	e.mu.Lock()
-	e.md5SkipPatterns = compiled
+	e.md5SkipRules = compiled
 	e.mu.Unlock()
 }
 
@@ -700,15 +711,14 @@ func buildProgressReader(body io.Reader, startOffset, totalSize int64, req *Requ
 
 // matchMd5Skip 判断请求 URL 是否命中 MD5 校验白名单。
 func (e *HTTPExtractor) matchMd5Skip(rawURL string) bool {
-	if len(e.md5SkipPatterns) == 0 {
+	e.mu.RLock()
+	rules := e.md5SkipRules
+	e.mu.RUnlock()
+	if rules == nil {
 		return false
 	}
-	for _, re := range e.md5SkipPatterns {
-		if re.MatchString(rawURL) {
-			return true
-		}
-	}
-	return false
+	_, ok := rules.Resolve(rawURL, -1)
+	return ok
 }
 
 // checkFileMD5 验证下载文件的 MD5 校验和。返回 restart=true 表示需要重新下载。
