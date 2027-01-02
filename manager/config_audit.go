@@ -12,6 +12,7 @@ import (
 
 	"github.com/cocomhub/download-manager/config"
 	"github.com/cocomhub/sproxy/pkg/audit"
+	"github.com/cocomhub/sproxy/pkg/checksum"
 )
 
 const (
@@ -29,6 +30,20 @@ type configAuditEntry struct {
 
 func configAuditDir() string {
 	return filepath.Join(config.GetWorkDir(), "audit")
+}
+
+// fileSHA256 计算文件 SHA-256（失败返回空串）。用于配置备份审计摘要。
+func fileSHA256(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sum, err := checksum.Reader(f)
+	if err != nil {
+		return ""
+	}
+	return sum
 }
 
 func newConfigAuditJournal(dir string) (*audit.FileJournal, error) {

@@ -14,6 +14,7 @@ import (
 	"github.com/cavaliergopher/grab/v3"
 	"github.com/cocomhub/download-manager/pkg/download"
 	"github.com/cocomhub/download-manager/pkg/logutil"
+	"github.com/cocomhub/sproxy/pkg/pipe"
 )
 
 // DownloadTask 描述一个需要下载的资源。
@@ -50,10 +51,8 @@ func (d *M3U8DEngine) downloadFilesConcurrently(ctx context.Context, files []Dow
 		// 轮间指数退避（对齐单文件 downloadFileWithRetry：round² 秒），
 		// 避免失败分片立即重试放大源站压力（尤其 5xx/超时类）。
 		wait := min((retryRound+1)*(retryRound+1), 30)
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Duration(wait) * time.Second):
+		if err := pipe.Sleep(ctx, time.Duration(wait)*time.Second); err != nil {
+			return err
 		}
 		reqs = errReqs
 	}

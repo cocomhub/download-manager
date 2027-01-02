@@ -16,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/cocomhub/sproxy/pkg/errtext"
 )
 
 // Status 是异步任务状态：running → succeeded | failed。
@@ -89,7 +91,7 @@ func (m *Manager) Submit(ctx context.Context, action string, meta map[string]any
 		job.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 		if err != nil {
 			job.Status = StatusFailed
-			job.Error = err.Error()
+			job.Error = errtext.StringOrUnknown(err)
 			return
 		}
 		job.Status = StatusSucceeded
